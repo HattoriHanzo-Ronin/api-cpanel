@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router";
 import NavigationMenu from "./components/navigation-menu";
 import { useTheme } from "./components/theme-provider";
 import NAVIGATION_ROUTES from "./config/navigation/navigation-routes";
+import LogsPage from "./pages/logs-page";
 
 const { LOGS, USERS, PROFILE } = NAVIGATION_ROUTES;
 
@@ -23,7 +24,7 @@ export default function App() {
         <Routes>
             <Route element={<NavigationLayout />}>
                 <Route index element={<Navigate to={LOGS.path} replace />} />
-                <Route path={LOGS.path} element={null} />
+                <Route path={LOGS.path} element={<LogsPage />} />
                 <Route path={USERS.path} element={null} />
                 <Route path={PROFILE.path} element={null} />
                 <Route path="*" element={<Navigate to={LOGS.path} replace />} />

@@ -1,0 +1,197 @@
+.logs-page {
+    --log-text: #142625;
+    --log-muted: #4a615f;
+    --log-line: #00857a;
+    --log-control-border: #91a9a3;
+    --log-selected-text: #fff;
+
+    padding: clamp(16px, 2.7vw, 32px);
+    color: var(--log-text);
+}
+
+.app-shell[data-theme="dark"] .logs-page {
+    --log-text: #f0fffd;
+    --log-muted: #c2d9d6;
+    --log-line: #00d2ac;
+    --log-control-border: #6c8d90;
+    --log-selected-text: #022e31;
+}
+
+.log-filters {
+    display: grid;
+    row-gap: clamp(16px, 3vw, 36px);
+    width: 68%;
+    min-width: min(100%, 17rem);
+    margin-block-end: clamp(20px, 4vw, 48px);
+    margin-inline: auto;
+}
+
+.log-filter-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    column-gap: clamp(4px, 1vw, 12px);
+}
+
+.log-filter-field label {
+    color: var(--log-muted);
+    font-size: 0.85rem;
+    font-weight: 650;
+}
+
+.log-filters select,
+.log-filters button,
+.log-pagination button {
+    min-height: 44px;
+    padding: 6px 12px;
+    border: 1px solid var(--log-control-border);
+    border-radius: 8px;
+    background: var(--page-background);
+    color: var(--log-text);
+    font: inherit;
+}
+
+.log-filters select {
+    display: block;
+    width: 100%;
+    margin-block-start: 4px;
+    border-color: var(--log-line);
+}
+
+.log-levels {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.log-levels button {
+    padding-inline: clamp(5px, 1vw, 12px);
+    border-radius: 0;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+}
+
+.log-levels button + button {
+    border-inline-start: 0;
+}
+
+.log-levels button:first-child {
+    border-start-start-radius: 8px;
+    border-end-start-radius: 8px;
+}
+
+.log-levels button:last-child {
+    border-start-end-radius: 8px;
+    border-end-end-radius: 8px;
+}
+
+.log-levels button[aria-pressed="true"] {
+    background: var(--log-line);
+    color: var(--log-selected-text);
+    font-weight: 650;
+}
+
+.logs-page button:enabled,
+.logs-page select:enabled,
+.log-entry summary {
+    cursor: pointer;
+}
+
+.logs-page :is(button, select):disabled {
+    opacity: 0.6;
+}
+
+.logs-page :is(button, select, summary):focus-visible {
+    position: relative;
+    outline: 2px solid var(--log-line);
+    outline-offset: 2px;
+}
+
+.log-entries {
+    display: grid;
+    gap: 16px;
+}
+
+.log-entry {
+    min-width: 0;
+    padding: clamp(14px, 2.5vw, 30px);
+    border: 1px solid var(--log-line);
+    border-radius: 16px;
+    overflow-wrap: anywhere;
+}
+
+.log-entry h2 {
+    margin: 0 0 12px;
+    padding-block-end: 12px;
+    border-block-end: 1px solid var(--log-line);
+    font-size: clamp(1rem, 2.2vw, 1.45rem);
+}
+
+.log-entry dl {
+    display: grid;
+    grid-template-columns: minmax(5em, 17%) minmax(0, 1fr);
+    margin: 0;
+}
+
+.log-entry dt,
+.log-entry dd {
+    padding-block: 5px;
+}
+
+.log-entry dt {
+    padding-inline-end: 10px;
+    font-weight: 650;
+}
+
+.log-entry dd {
+    margin: 0;
+    padding-inline-start: clamp(10px, 2.5vw, 28px);
+    border-inline-start: 1px solid var(--log-line);
+}
+
+.log-entry-context,
+.log-entry pre {
+    white-space: pre-wrap;
+}
+
+.log-entry details {
+    margin-block-start: 14px;
+    padding-block-start: 12px;
+    border-block-start: 1px solid var(--log-control-border);
+}
+
+.log-entry pre {
+    margin-block-end: 0;
+    font-size: 0.85rem;
+}
+
+.log-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-block-start: 20px;
+}
+
+@media (max-width: 480px) {
+    .log-filters {
+        width: 100%;
+    }
+
+    .log-filter-fields {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr);
+    }
+
+    .log-filters select {
+        padding-inline: 4px;
+        font-size: 0.85rem;
+    }
+}
+
+@media (min-width: 900px) {
+    .log-filter-fields {
+        width: 80%;
+        margin-inline: auto;
+        column-gap: 8.75%;
+    }
+}
