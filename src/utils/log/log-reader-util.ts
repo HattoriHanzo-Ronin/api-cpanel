@@ -1,6 +1,6 @@
 import { createReadStream, type Dirent } from "node:fs";
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { readdir, stat } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import getLogDirectory from "../../config/environment.ts";
 import { LOG_LEVELS } from "../../config/log/log-record.ts";
 import type {
@@ -35,7 +35,18 @@ export default class LogReaderUtil {
     static async listLogDates(params: ListLogDatesParams): Promise<string[]> {
         const { service } = params;
         const logDirectory = LogReaderUtil.getServiceLogDirectory(service);
-        const months = await readdir(logDirectory, { withFileTypes: true });
+        let months: Dirent[];
+        try {
+            months = await readdir(logDirectory, { withFileTypes: true });
+        } catch (error) {
+            if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+                await stat(dirname(logDirectory));
+                return [];
+            }
+
+            throw error;
+        }
+
         const dates: string[] = [];
 
         for (const month of months) {
