@@ -1,11 +1,24 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
-// https://vite.dev/config/
 export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
-  },
-  plugins: [react()],
-})
+    server: {
+        fs: {
+            deny: [
+                ".env",
+                ".env.*",
+                "*.{crt,pem,key,p12,pfx,cer,der}",
+                ".npmrc",
+                ".yarnrc.yml",
+                "**/.git/**",
+                "**/docs/**",
+                "**/*.log"
+            ]
+        }
+    },
+    devtools: {
+        // Remove this `apply` property to enable devtools for build as well
+        apply: "serve"
+    },
+    plugins: [react()]
+});
