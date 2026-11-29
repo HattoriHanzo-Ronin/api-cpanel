@@ -11,6 +11,15 @@ Currently, two official plugins are available:
 
 The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
+## Project checks
+
+- `pnpm lint` runs ESLint with the project's React and TypeScript rules.
+- `pnpm format:check` checks formatting with Prettier.
+- `pnpm format` applies the formatting defined in `.prettierrc`.
+- `pnpm build` type-checks and builds the application.
+
+See [the project conventions](ai-context.md) for coding and review guidelines.
+
 ## Expanding the ESLint configuration
 
 If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
