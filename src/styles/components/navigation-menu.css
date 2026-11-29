@@ -1,0 +1,248 @@
+.app-header {
+    --header-background: #043d40;
+    --header-border: #075253;
+    --header-text: #fff;
+    --menu-highlight: #00857a;
+    --menu-highlight-text: #fff;
+    --menu-focus: #6dffee;
+    --menu-panel: #fffdf8;
+    --menu-panel-border: #d8dcd6;
+    --menu-panel-text: #113b3b;
+
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: clamp(8px, 2vw, 28px);
+    box-sizing: border-box;
+    min-height: 68px;
+    padding: 7px clamp(12px, 2.35vw, 30px);
+    border-bottom: 1px solid var(--header-border);
+    background: var(--header-background);
+    color: var(--header-text);
+}
+
+.app-shell[data-theme="dark"] .app-header {
+    --header-background: #053338;
+    --header-border: #096669;
+    --menu-highlight: #00d2ac;
+    --menu-highlight-text: #022e31;
+    --menu-focus: #79ffed;
+    --menu-panel: #173236;
+    --menu-panel-border: #3c555b;
+    --menu-panel-text: #f0fffd;
+}
+
+.app-header a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.app-brand {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+}
+
+.app-brand img {
+    display: block;
+    width: clamp(28px, 3.95vw, 44px);
+    height: auto;
+}
+
+.app-navigation {
+    display: flex;
+    align-items: center;
+    gap: clamp(5px, 1.65vw, 22px);
+}
+
+.app-nav-link,
+.app-account-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(5px, 0.9vw, 10px);
+    min-height: 44px;
+    padding: 0 clamp(9px, 1.8vw, 24px);
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: clamp(0.8rem, 1.45vw, 1.06rem);
+    font-weight: 550;
+    white-space: nowrap;
+}
+
+.app-nav-link:hover,
+.app-account-button:hover {
+    background: rgb(255 255 255 / 10%);
+}
+
+.app-header .app-nav-link[aria-current="page"],
+.app-account-button[data-active="true"] {
+    background: var(--menu-highlight);
+    color: var(--menu-highlight-text);
+    font-weight: 700;
+}
+
+.app-header :is(a, button):focus-visible {
+    outline: 2px solid var(--menu-focus);
+    outline-offset: 2px;
+}
+
+.app-account {
+    position: relative;
+    justify-self: end;
+    padding-inline-start: clamp(8px, 2.6vw, 30px);
+}
+
+.app-account::before {
+    position: absolute;
+    inset: 8px auto 8px 0;
+    width: 1px;
+    background: rgb(255 255 255 / 80%);
+    content: "";
+}
+
+.app-account-button {
+    padding-inline: clamp(5px, 1.2vw, 14px);
+    cursor: pointer;
+}
+
+.app-account-chevron {
+    width: 6px;
+    height: 6px;
+    margin: -3px 2px 0 0;
+    transform: rotate(45deg);
+    border-right: 1.5px solid;
+    border-bottom: 1.5px solid;
+}
+
+.app-account-menu {
+    position: fixed;
+    inset: 76px clamp(12px, 2.35vw, 30px) auto auto;
+    min-width: 150px;
+    margin: 0;
+    padding: 5px;
+    border: 1px solid var(--menu-panel-border);
+    border-radius: 10px;
+    background: var(--menu-panel);
+    color: var(--menu-panel-text);
+    font-size: 0.9rem;
+    box-shadow: 0 8px 22px rgb(0 26 30 / 18%);
+}
+
+.app-account-menu :is(a, button) {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+}
+
+.app-account-menu button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.app-account-menu a:hover,
+.app-account-menu a[aria-current="page"] {
+    background: var(--menu-highlight);
+    color: var(--menu-highlight-text);
+}
+
+.nav-icon {
+    position: relative;
+    flex: 0 0 1.15em;
+    width: 1.15em;
+    height: 1.15em;
+}
+
+.nav-icon::before,
+.nav-icon::after {
+    position: absolute;
+    box-sizing: border-box;
+    content: "";
+}
+
+.nav-icon--logs::before,
+.nav-icon--logs::after {
+    inset: 7% 14% auto;
+    height: 55%;
+    transform: rotate(45deg) skew(-12deg, -12deg);
+    border: 1.7px solid;
+    border-radius: 1px;
+}
+
+.nav-icon--logs::after {
+    top: 33%;
+    border-color: transparent currentColor currentColor transparent;
+}
+
+.nav-icon--profile::before,
+.nav-icon--users::before {
+    top: 4%;
+    left: 30%;
+    width: 40%;
+    height: 43%;
+    border: 1.7px solid;
+    border-radius: 50%;
+}
+
+.nav-icon--profile::after,
+.nav-icon--users::after {
+    inset: 54% 13% 4%;
+    border: 1.7px solid;
+    border-radius: 100% 100% 12% 12%;
+}
+
+.nav-icon--users::before {
+    left: 15%;
+    box-shadow: 0.43em 0.02em 0 -0.07em currentColor;
+}
+
+.nav-icon--users::after {
+    right: 31%;
+    left: 0;
+    box-shadow: 0.4em 0.03em 0 -0.08em currentColor;
+}
+
+@media (max-width: 650px) {
+    .app-header {
+        min-height: 54px;
+        gap: 6px;
+        padding-block: 5px;
+    }
+
+    .app-nav-link,
+    .app-account-button {
+        min-height: 34px;
+        padding-inline: 7px;
+    }
+
+    .app-account-menu {
+        top: 60px;
+    }
+}
+
+@media (max-width: 380px) {
+    .app-header {
+        grid-template-columns: 1fr auto;
+        row-gap: 3px;
+    }
+
+    .app-navigation {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: center;
+    }
+
+    .app-account-menu {
+        top: 47px;
+    }
+}
