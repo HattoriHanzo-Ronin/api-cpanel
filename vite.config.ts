@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import LOG_API_PLUGIN from "./vite.log-api.ts";
 
 export default defineConfig({
     server: {
@@ -16,5 +17,5 @@ export default defineConfig({
             ]
         }
     },
-    plugins: [react()]
+    plugins: [react(), LOG_API_PLUGIN]
 });
