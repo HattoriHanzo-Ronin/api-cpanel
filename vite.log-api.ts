@@ -1,6 +1,4 @@
-import console from "node:console";
 import type { ServerResponse } from "node:http";
-import { URLSearchParams } from "node:url";
 import type { Connect, Plugin, PreviewServer, ViteDevServer } from "vite";
 import LOG_API_PATH from "./src/config/log/log-api-path.ts";
 import { LOG_LEVELS, LOG_SERVICES } from "./src/config/log/log-record.ts";

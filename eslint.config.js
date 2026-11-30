@@ -49,7 +49,7 @@ export default defineConfig([
         }
     },
     {
-        files: ["eslint.config.js", "vite.config.ts", ...NODE_SOURCE_FILES],
+        files: ["eslint.config.js", "vite.config.ts", "vite.log-api.ts", ...NODE_SOURCE_FILES],
         languageOptions: { globals: globals.node }
     }
 ]);
