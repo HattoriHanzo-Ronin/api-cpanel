@@ -4,7 +4,11 @@ import { useTheme } from "./components/theme-provider";
 import NAVIGATION_ROUTES from "./config/navigation/navigation-routes";
 import LogsPage from "./pages/logs-page";
 
-const { LOGS, USERS, PROFILE } = NAVIGATION_ROUTES;
+const {
+    LOGS: { path: LOGS_PATH },
+    USERS,
+    PROFILE
+} = NAVIGATION_ROUTES;
 
 function NavigationLayout() {
     const { mode } = useTheme();
@@ -23,11 +27,11 @@ export default function App() {
     return (
         <Routes>
             <Route element={<NavigationLayout />}>
-                <Route index element={<Navigate to={LOGS.path} replace />} />
-                <Route path={LOGS.path} element={<LogsPage />} />
+                <Route index element={<Navigate to={LOGS_PATH} replace />} />
+                <Route path={LOGS_PATH} element={<LogsPage />} />
                 <Route path={USERS.path} element={null} />
                 <Route path={PROFILE.path} element={null} />
-                <Route path="*" element={<Navigate to={LOGS.path} replace />} />
+                <Route path="*" element={<Navigate to={LOGS_PATH} replace />} />
             </Route>
         </Routes>
     );
