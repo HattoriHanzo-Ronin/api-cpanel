@@ -5,6 +5,7 @@
     --log-control-border: #91a9a3;
     --log-selected-text: #fff;
 
+    container: logs-page / inline-size;
     padding: clamp(16px, 2.7vw, 32px);
     color: var(--log-text);
 }
@@ -66,8 +67,29 @@
 .log-levels button {
     padding-inline: clamp(5px, 1vw, 12px);
     border-radius: 0;
+    color: var(--log-level-text, var(--log-muted));
     font-size: 0.8rem;
     text-transform: uppercase;
+}
+
+.log-levels button[data-level="debug"] {
+    --log-level-text: light-dark(#546383, #a1afce);
+    --log-level-selected-text: light-dark(#e9f4ff, #18234d);
+}
+
+.log-levels button[data-level="info"] {
+    --log-level-text: light-dark(#366b65, #86b8ae);
+    --log-level-selected-text: light-dark(#dbfff3, #063a2d);
+}
+
+.log-levels button[data-level="warn"] {
+    --log-level-text: light-dark(#795911, #c0a571);
+    --log-level-selected-text: light-dark(#fff5bc, #4b2b00);
+}
+
+.log-levels button[data-level="error"] {
+    --log-level-text: light-dark(#8e4f58, #c78e95);
+    --log-level-selected-text: light-dark(#ffe8f0, #5c1831);
 }
 
 .log-levels button + button {
@@ -84,9 +106,10 @@
     border-end-end-radius: 8px;
 }
 
-.log-levels button[aria-pressed="true"] {
+.log-levels button[aria-pressed="true"],
+.log-pagination button[aria-current="page"] {
     background: var(--log-line);
-    color: var(--log-selected-text);
+    color: var(--log-level-selected-text, var(--log-selected-text));
     font-weight: 650;
 }
 
@@ -108,7 +131,7 @@
 
 .log-entries {
     display: grid;
-    gap: 16px;
+    gap: 30px;
 }
 
 .log-entry {
@@ -119,11 +142,76 @@
     overflow-wrap: anywhere;
 }
 
-.log-entry h2 {
+.log-entry-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 0 0 12px;
     padding-block-end: 12px;
     border-block-end: 1px solid var(--log-line);
+}
+
+.log-entry-heading h2 {
+    margin: 0;
+    margin-inline-end: auto;
     font-size: clamp(1rem, 2.2vw, 1.45rem);
+}
+
+.log-copy-status {
+    color: var(--log-muted);
+    font-size: 0.75rem;
+}
+
+.log-copy-button {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--log-muted);
+}
+
+.log-copy-button:hover {
+    border-color: var(--log-control-border);
+    color: var(--log-text);
+}
+
+.log-copy-icon {
+    position: relative;
+    width: 18px;
+    height: 18px;
+}
+
+.log-copy-icon::before,
+.log-copy-icon::after {
+    position: absolute;
+    width: 11px;
+    height: 12px;
+    border: 1.5px solid;
+    border-radius: 2px;
+    background: var(--page-background);
+    content: "";
+}
+
+.log-copy-icon::before {
+    inset: 0 auto auto 0;
+}
+
+.log-copy-icon::after {
+    inset: auto 0 0 auto;
+}
+
+.log-copy-buffer {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
 }
 
 .log-entry dl {
@@ -148,11 +236,6 @@
     border-inline-start: 1px solid var(--log-line);
 }
 
-.log-entry-context,
-.log-entry pre {
-    white-space: pre-wrap;
-}
-
 .log-entry details {
     margin-block-start: 14px;
     padding-block-start: 12px;
@@ -162,6 +245,7 @@
 .log-entry pre {
     margin-block-end: 0;
     font-size: 0.85rem;
+    white-space: pre-wrap;
 }
 
 .log-pagination {
@@ -169,8 +253,12 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: 8px;
     margin-block-start: 20px;
+}
+
+.log-pagination button {
+    min-width: 44px;
 }
 
 @media (max-width: 480px) {
@@ -193,5 +281,17 @@
         width: 80%;
         margin-inline: auto;
         column-gap: 8.75%;
+    }
+}
+
+@container logs-page (min-width: 1100px) {
+    .log-entries:has(> :nth-child(2)) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .log-entry:has(details[open]),
+    .log-entry:nth-child(odd):has(+ .log-entry details[open]),
+    .log-entry:nth-child(odd):has(details[open]) + .log-entry {
+        align-self: start;
     }
 }
