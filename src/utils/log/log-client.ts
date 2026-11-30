@@ -13,8 +13,10 @@ export default class LogClient implements OperationContextValue {
      * @param {LogService} params.service Selected logging service
      * @returns {Promise<string[]>} Available UTC dates
      */
-    listLogDates(params: ListLogDatesParams) {
-        return LogClient.request<string[]>(new URLSearchParams({ service: params.service }));
+    async listLogDates(params: ListLogDatesParams) {
+        const response = await LogClient.request(new URLSearchParams({ service: params.service }));
+        const dates: string[] = await response.json();
+        return dates;
     }
 
     /**
@@ -22,22 +24,42 @@ export default class LogClient implements OperationContextValue {
      * @param {LogService} params.service Selected logging service
      * @param {string} params.date UTC log date
      * @param {number} [params.page] Page number starting at one
-     * @returns {Promise<LogPage>} Records and the next page, if available
+     * @param {LogLevel} [params.level] Level to include
+     * @param {string} [params.knownVersion] Previously read page version
+     * @returns {Promise<VersionedLogPage | null>} Page data, or null when unchanged
      */
-    readLogPage(params: ReadLogPageParams) {
-        const { service, date, page = 1 } = params;
-        return LogClient.request<LogPage>(new URLSearchParams({ service, date, page: String(page) }));
+    async readLogPage(params: ReadLogPageParams) {
+        const { service, date, page = 1, level, knownVersion } = params;
+        const query = new URLSearchParams({ service, date, page: String(page) });
+        if (level !== undefined) {
+            query.set("level", level);
+        }
+
+        const response = await LogClient.request(query, knownVersion);
+        if (response.status === 304) {
+            return null;
+        }
+
+        const version = response.headers.get("ETag");
+        if (version === null) {
+            throw new Error("Log page response is missing its version");
+        }
+
+        const logPage: LogPage = await response.json();
+        return { ...logPage, version };
     }
 
-    private static async request<Result>(query: URLSearchParams): Promise<Result> {
-        const response = await fetch(`${import.meta.env.BASE_URL}${LOG_API_PATH}?${query}`, {
-            headers: { Accept: "application/json" }
-        });
+    private static async request(query: URLSearchParams, knownVersion?: string): Promise<Response> {
+        const headers = new Headers({ Accept: "application/json" });
+        if (knownVersion !== undefined) {
+            headers.set("If-None-Match", knownVersion);
+        }
 
-        if (!response.ok) {
+        const response = await fetch(`${import.meta.env.BASE_URL}${LOG_API_PATH}?${query}`, { headers });
+        if (!response.ok && !(knownVersion !== undefined && response.status === 304)) {
             throw new Error(`Log request failed with status ${response.status}`);
         }
 
-        return response.json();
+        return response;
     }
 }

@@ -35,13 +35,25 @@ export interface ListLogDatesParams {
     readonly service: LogService;
 }
 
-export interface ReadLogPageParams {
-    readonly service: LogService;
+export interface LogFileParams extends ListLogDatesParams {
     readonly date: string;
-    readonly page?: number;
 }
 
+/** Identifies the requested page, filter, and previously read version */
+export interface ReadLogPageParams extends LogFileParams {
+    readonly page?: number;
+    readonly level?: LogLevel;
+    readonly knownVersion?: string;
+}
+
+/** A page of log records and its pagination information */
 export interface LogPage {
     readonly records: readonly LogRecord[];
     readonly nextPage: number | null;
+    readonly totalPages: number;
+}
+
+/** A log page with the opaque version used to check for changes */
+export interface VersionedLogPage extends LogPage {
+    readonly version: string;
 }
