@@ -3,6 +3,8 @@ import NavigationMenu from "./components/navigation-menu";
 import { useTheme } from "./components/theme-provider";
 import NAVIGATION_ROUTES from "./config/navigation/navigation-routes";
 import LogsPage from "./pages/logs-page";
+import UserDetailsPage from "./pages/user-details-page";
+import UsersPage from "./pages/users-page";
 
 const {
     LOGS: { path: LOGS_PATH },
@@ -29,7 +31,9 @@ export default function App() {
             <Route element={<NavigationLayout />}>
                 <Route index element={<Navigate to={LOGS_PATH} replace />} />
                 <Route path={LOGS_PATH} element={<LogsPage />} />
-                <Route path={USERS.path} element={null} />
+                <Route path={USERS.path} element={<UsersPage />}>
+                    <Route path=":userId" element={<UserDetailsPage />} />
+                </Route>
                 <Route path={PROFILE.path} element={null} />
                 <Route path="*" element={<Navigate to={LOGS_PATH} replace />} />
             </Route>
