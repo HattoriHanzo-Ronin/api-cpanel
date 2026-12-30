@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useOperationContext } from "../components/operation-provider";
 import { LOG_LEVELS, LOG_SERVICES } from "../config/log/log-record";
-import type { LogLevel, LogPage, LogRecord, LogService } from "../types/log/log-record";
+import type { LogDate, LogLevel, LogPage, LogRecord, LogService } from "../types/log/log-record";
+import type LogEventSelection from "../types/log/log-event-selection";
 import type LogResultsProps from "../types/log/log-results-props";
 import "../styles/pages/logs-page.css";
 
 const LEVELS = Object.values(LOG_LEVELS);
 const SERVICES = Object.values(LOG_SERVICES);
-const LOG_REFRESH_INTERVAL_MS = 5000;
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat("es-ES", { month: "2-digit", year: "numeric", timeZone: "UTC" });
 const DATE_FORMATTER = new Intl.DateTimeFormat("es-ES", {
@@ -39,10 +39,6 @@ function getVisiblePages(page: number, totalPages: number): (number | null)[] {
     }
 
     return pages;
-}
-
-function isCurrentLogDate(date: string): boolean {
-    return date === new Date().toISOString().slice(0, 10);
 }
 
 async function copyLogJson(record: LogRecord): Promise<boolean> {
@@ -142,56 +138,66 @@ function LogEntry(props: { readonly record: LogRecord }) {
 }
 
 function LogResults(props: LogResultsProps) {
-    const { service, date, level, readLogPage } = props;
+    const { service, date, level, event, executeApiRequest, revision } = props;
     const [page, setPage] = useState<number>(1);
-    const [logPage, setLogPage] = useState<LogPage | null>();
+    const queryVersion = useRef<{ page: number; version?: string }>({ page: 1 });
+    const pendingRequest = useRef<Promise<void>>(Promise.resolve());
+    const [logPage, setLogPage] = useState<LogPage>();
     const [totalPages, setTotalPages] = useState<number>(0);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         let current = true;
-        let knownVersion: string | undefined;
-        let refreshTimer: number | undefined;
-
         async function loadPage(): Promise<void> {
-            try {
-                const loadedPage = await readLogPage({ service, date, page, level: level ?? undefined, knownVersion });
-                if (!current || loadedPage === null) {
-                    return;
-                }
-
-                const { version, totalPages: loadedTotalPages } = loadedPage;
-                knownVersion = version;
-                setTotalPages(loadedTotalPages);
-                const lastPage = Math.max(1, loadedTotalPages);
-                if (page > lastPage) {
-                    setLogPage(undefined);
-                    setPage(lastPage);
-                    return;
-                }
-
-                setLogPage(loadedPage);
-            } catch {
-                if (current && knownVersion === undefined) {
-                    setLogPage(null);
-                }
-            } finally {
-                if (current && isCurrentLogDate(date)) {
-                    refreshTimer = window.setTimeout(function refreshPage() {
-                        if (isCurrentLogDate(date)) {
-                            void loadPage();
-                        }
-                    }, LOG_REFRESH_INTERVAL_MS);
-                }
+            if (!current) {
+                return;
             }
+
+            const knownVersion = queryVersion.current.page === page ? queryVersion.current.version : undefined;
+            const result = await executeApiRequest(function readPage(apiClient) {
+                return apiClient.readLogPage({
+                    service,
+                    date,
+                    page,
+                    level: level ?? undefined,
+                    event: event || undefined,
+                    knownVersion
+                });
+            });
+            if (!current) {
+                return;
+            }
+
+            if (!result.success) {
+                setError(result.error.message);
+                return;
+            }
+
+            setError(null);
+            const loadedPage = result.data;
+            if (loadedPage === null) {
+                return;
+            }
+
+            const { version, totalPages: loadedTotalPages } = loadedPage;
+            queryVersion.current = { page, version };
+            setTotalPages(loadedTotalPages);
+            const lastPage = Math.max(1, loadedTotalPages);
+            if (page > lastPage) {
+                setLogPage(undefined);
+                setPage(lastPage);
+                return;
+            }
+
+            setLogPage(loadedPage);
         }
 
-        void loadPage();
+        pendingRequest.current = pendingRequest.current.then(loadPage);
 
         return () => {
             current = false;
-            window.clearTimeout(refreshTimer);
         };
-    }, [service, date, page, level, readLogPage]);
+    }, [service, date, page, level, event, executeApiRequest, revision]);
 
     const recordOccurrences = new Map<string, number>();
     const entries = logPage?.records.map(function renderRecord(record) {
@@ -206,14 +212,16 @@ function LogResults(props: LogResultsProps) {
             return;
         }
 
+        queryVersion.current = { page: targetPage };
         setLogPage(undefined);
+        setError(null);
         setPage(targetPage);
     }
 
     return (
         <>
-            {logPage === undefined && <p role="status">Cargando registros…</p>}
-            {logPage === null && <p role="alert">No se pudieron cargar los registros.</p>}
+            {logPage === undefined && error === null && <p role="status">Cargando registros…</p>}
+            {error !== null && <p role="alert">{error}</p>}
             {entries?.length === 0 && <p role="status">No hay registros</p>}
             {entries && entries.length > 0 && <div className="log-entries">{entries}</div>}
             {totalPages > 1 && (
@@ -252,42 +260,63 @@ function LogResults(props: LogResultsProps) {
 }
 
 export default function LogsPage() {
-    const operations = useOperationContext();
+    const { executeApiRequest, logSubscription } = useOperationContext();
+    const pendingDatesRequest = useRef<Promise<void>>(Promise.resolve());
+    const [revision, setRevision] = useState<number>(0);
+    const [error, setError] = useState<string | null>(null);
+    const [subscriptionError, setSubscriptionError] = useState<string | null>(null);
     const [service, setService] = useState<LogService>(LOG_SERVICES.MAIN_API);
-    const [dates, setDates] = useState<string[] | null>();
+    const [dates, setDates] = useState<readonly LogDate[]>();
     const [selectedMonth, setSelectedMonth] = useState<string>();
     const [selectedDate, setSelectedDate] = useState<string>();
+    const [selectedEvent, setSelectedEvent] = useState<LogEventSelection>();
     const [level, setLevel] = useState<LogLevel | null>(null);
 
     useEffect(() => {
-        if (!operations) {
-            return undefined;
+        let current = true;
+        async function loadDates(): Promise<void> {
+            if (!current) {
+                return;
+            }
+
+            const result = await executeApiRequest((apiClient) => apiClient.listLogDates({ service }));
+            if (!current) {
+                return;
+            }
+
+            if (result.success) {
+                setDates(result.data.dates);
+                setError(null);
+            } else {
+                setError(result.error.message);
+            }
         }
 
-        let current = true;
-
-        void operations.listLogDates({ service }).then(
-            (availableDates) => {
-                if (current) {
-                    setDates(availableDates);
-                }
-            },
-            () => {
-                if (current) {
-                    setDates(null);
-                }
-            }
-        );
+        pendingDatesRequest.current = pendingDatesRequest.current.then(loadDates);
 
         return () => {
             current = false;
         };
-    }, [operations, service]);
+    }, [executeApiRequest, service, revision]);
 
-    const months = [...new Set(dates?.map((availableDate) => availableDate.slice(0, 7)))];
-    const month = selectedMonth ?? months[0] ?? "";
-    const datesInMonth = dates?.filter((availableDate) => availableDate.startsWith(`${month}-`)) ?? [];
-    const date = selectedDate ?? datesInMonth[0] ?? "";
+    useEffect(() => {
+        logSubscription.start({
+            service,
+            onChange: () => setRevision((value) => value + 1),
+            onError: setSubscriptionError
+        });
+        return () => {
+            void logSubscription.stop();
+        };
+    }, [logSubscription, service]);
+
+    const months = [...new Set(dates?.map(({ date: availableDate }) => availableDate.slice(0, 7)))];
+    const month = selectedMonth && months.includes(selectedMonth) ? selectedMonth : (months[0] ?? "");
+    const datesInMonth = dates?.filter(({ date: availableDate }) => availableDate.startsWith(`${month}-`)) ?? [];
+    const selectedDay =
+        datesInMonth.find(({ date: availableDate }) => availableDate === selectedDate) ?? datesInMonth[0];
+    const { date = "", events = [] } = selectedDay ?? {};
+    const event = selectedEvent?.date === date ? selectedEvent.event : "";
 
     function changeService(nextService: LogService | undefined): void {
         if (nextService === undefined || nextService === service) {
@@ -296,14 +325,23 @@ export default function LogsPage() {
 
         setService(nextService);
         setDates(undefined);
+        setError(null);
+        setSubscriptionError(null);
         setSelectedMonth(undefined);
         setSelectedDate(undefined);
+        setSelectedEvent(undefined);
         setLevel(null);
     }
 
     function changeMonth(nextMonth: string): void {
         setSelectedMonth(nextMonth);
         setSelectedDate(undefined);
+        setSelectedEvent(undefined);
+    }
+
+    function changeDate(nextDate: string): void {
+        setSelectedDate(nextDate);
+        setSelectedEvent(undefined);
     }
 
     return (
@@ -350,13 +388,32 @@ export default function LogsPage() {
                             id="log-date"
                             value={date}
                             disabled={datesInMonth.length === 0}
-                            onChange={({ currentTarget }) => setSelectedDate(currentTarget.value)}
+                            onChange={({ currentTarget }) => changeDate(currentTarget.value)}
                         >
                             {datesInMonth.length === 0 && <option value="">Sin fechas</option>}
-                            {datesInMonth.map(function renderDate(availableDate) {
+                            {datesInMonth.map(function renderDate({ date: availableDate }) {
                                 return (
                                     <option key={availableDate} value={availableDate}>
                                         {DATE_FORMATTER.format(new Date(availableDate))}
+                                    </option>
+                                );
+                            })}
+                        </select>
+                    </div>
+                    <div className="log-filter-field">
+                        <label htmlFor="log-event">Evento</label>
+                        <select
+                            id="log-event"
+                            value={event}
+                            disabled={!date || (events.length === 0 && !event)}
+                            onChange={({ currentTarget }) => setSelectedEvent({ date, event: currentTarget.value })}
+                        >
+                            <option value="">Todos</option>
+                            {event && !events.includes(event) && <option value={event}>{event}</option>}
+                            {events.map(function renderEvent(availableEvent) {
+                                return (
+                                    <option key={availableEvent} value={availableEvent}>
+                                        {availableEvent}
                                     </option>
                                 );
                             })}
@@ -382,17 +439,19 @@ export default function LogsPage() {
                     })}
                 </div>
             </div>
-            {!operations && <p role="status">La lectura de logs aún no está conectada.</p>}
-            {operations && dates === undefined && <p role="status">Cargando fechas…</p>}
-            {operations && dates === null && <p role="alert">No se pudieron cargar las fechas del servicio.</p>}
-            {operations && dates?.length === 0 && <p role="status">No hay registros</p>}
-            {operations && date && (
+            {dates === undefined && error === null && <p role="status">Cargando fechas…</p>}
+            {error !== null && <p role="alert">{error}</p>}
+            {subscriptionError !== null && <p role="status">{subscriptionError}</p>}
+            {dates?.length === 0 && <p role="status">No hay registros</p>}
+            {date && (
                 <LogResults
-                    key={`${service}:${date}:${level ?? "all"}`}
+                    key={JSON.stringify([service, date, level, event])}
                     service={service}
                     date={date}
                     level={level}
-                    readLogPage={operations.readLogPage}
+                    event={event}
+                    executeApiRequest={executeApiRequest}
+                    revision={revision}
                 />
             )}
         </main>

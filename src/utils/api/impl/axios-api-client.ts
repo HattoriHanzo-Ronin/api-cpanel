@@ -1,9 +1,21 @@
 import { isAxiosError, type AxiosInstance } from "axios";
+import SOCKET_API_PATH from "../../../config/socket/socket-api-path.ts";
+import type { SocketSession, SocketSessionParams } from "../../../types/socket/socket-session.ts";
 import type ApiClient from "../api-client.ts";
+import LOG_API_PATH from "../../../config/log/log-api-path.ts";
+import type {
+    ListLogDatesParams,
+    LogDate,
+    LogDates,
+    LogPage,
+    ReadLogPageParams
+} from "../../../types/log/log-record.ts";
 import AUTH_API_PATH from "../../../config/auth/auth-api-path.ts";
 import type ApiClientDependencies from "../../../types/api/api-client.ts";
 import type { ApiError, ApiResponse, ApiValidationErrorDetail } from "../../../types/api/api-response.ts";
 import type { CsrfToken, LoginCredentials, LoginResponse } from "../../../types/auth/session.ts";
+
+const { SESSIONS } = SOCKET_API_PATH;
 
 /**
  * API client
@@ -28,6 +40,62 @@ export default class AxiosApiClient implements ApiClient {
             }
 
             return config;
+        });
+    }
+
+    listLogDates(params: ListLogDatesParams) {
+        return this.executeRequest(async () => {
+            const { data: dates, headers } = await this.httpClient.get<readonly LogDate[]>(LOG_API_PATH, { params });
+            const dataVersion = headers["data-version"];
+            if (typeof dataVersion !== "string") {
+                throw new Error("Log dates response is missing its service version");
+            }
+
+            return { dates, dataVersion } satisfies LogDates;
+        });
+    }
+
+    readLogPage(params: ReadLogPageParams) {
+        const { service, date, page = 1, level, event, knownVersion } = params;
+        return this.executeRequest(async () => {
+            const { data, status, headers } = await this.httpClient.get<LogPage>(LOG_API_PATH, {
+                params: { service, date, page, level, event },
+                headers: knownVersion === undefined ? undefined : { "If-None-Match": knownVersion },
+                validateStatus: (statusCode) => statusCode === 200 || (knownVersion !== undefined && statusCode === 304)
+            });
+            if (status === 304) {
+                return null;
+            }
+
+            const version = headers.etag;
+            const dataVersion = headers["data-version"];
+            if (typeof version !== "string" || typeof dataVersion !== "string") {
+                throw new Error("Log page response is missing its versions");
+            }
+
+            return { ...data, version, dataVersion };
+        });
+    }
+
+    createSocketSession() {
+        return this.executeRequest(async () => {
+            const { data } = await this.httpClient.post<SocketSession>(SESSIONS);
+            return data;
+        });
+    }
+
+    refreshSocketSession(params: SocketSessionParams) {
+        const { id } = params;
+        return this.executeRequest(async () => {
+            const { data } = await this.httpClient.post<SocketSession>(`${SESSIONS}/${encodeURIComponent(id)}/refresh`);
+            return data;
+        });
+    }
+
+    deleteSocketSession(params: SocketSessionParams) {
+        const { id } = params;
+        return this.executeRequest(async () => {
+            await this.httpClient.delete<void>(`${SESSIONS}/${encodeURIComponent(id)}`);
         });
     }
 

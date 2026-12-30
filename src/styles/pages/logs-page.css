@@ -29,9 +29,9 @@
 
 .log-filter-fields {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: end;
-    column-gap: clamp(4px, 1vw, 12px);
+    gap: 12px clamp(4px, 1vw, 12px);
 }
 
 .log-filter-field label {
@@ -266,10 +266,6 @@
         width: 100%;
     }
 
-    .log-filter-fields {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr);
-    }
-
     .log-filters select {
         padding-inline: 4px;
         font-size: 0.85rem;
@@ -278,14 +274,13 @@
 
 @media (min-width: 900px) {
     .log-filter-fields {
-        width: 80%;
-        margin-inline: auto;
-        column-gap: 8.75%;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        column-gap: clamp(12px, 1.5vw, 24px);
     }
 }
 
 @container logs-page (min-width: 1100px) {
-    .log-entries:has(> :nth-child(2)) {
+    .log-entries {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
