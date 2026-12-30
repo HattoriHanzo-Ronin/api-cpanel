@@ -116,6 +116,21 @@ test("renews once before retrying an expired logout", async () => {
 
 test("invalid cookies clear the session and login can authenticate again", async () => {
     const apiClient: ApiClient = {
+        async listLogDates() {
+            throw new Error("Unexpected log request");
+        },
+        async readLogPage() {
+            throw new Error("Unexpected log request");
+        },
+        async createSocketSession() {
+            throw new Error("Unexpected socket request");
+        },
+        async refreshSocketSession() {
+            throw new Error("Unexpected socket request");
+        },
+        async deleteSocketSession() {
+            throw new Error("Unexpected socket request");
+        },
         async login(credentials) {
             assert.deepEqual(credentials, { username: "admin", password: "example" });
             return { success: true, data: { user: USER } };
