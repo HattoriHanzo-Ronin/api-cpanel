@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { AxiosError, create, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
 import AxiosApiClient from "../../../../src/utils/api/impl/axios-api-client.ts";
 
@@ -123,4 +125,221 @@ test("shares CSRF initialization across concurrent mutations", async () => {
     ]);
     assert.ok(results.every(({ success }) => success));
     assert.equal(csrfRequests, 1);
+});
+
+test("reads the daily event catalog for each service with cookies and an opaque service version", async () => {
+    const catalog = [
+        { date: "2026-12-30", events: ["auth.login.succeeded", "http.request.failed"] },
+        { date: "2026-12-29", events: [] }
+    ];
+    const client = new AxiosApiClient({
+        httpClient: create({
+            adapter: async (config) => {
+                assert.equal(config.url, "/api/logs");
+                assert.equal(config.method, "get");
+                assert.equal(config.withCredentials, true);
+                assert.equal(config.headers.get("X-XSRF-TOKEN"), undefined);
+                assert.deepEqual(Object.keys(config.params), ["service"]);
+                assert.equal(config.headers.get("If-None-Match"), undefined);
+                return {
+                    ...response(config, catalog),
+                    headers: { "data-version": "90071992547409931234" }
+                };
+            }
+        })
+    });
+    for (const service of ["main-api", "api-spring", "thumbnail-generator", "router-cpanel-service"] as const) {
+        assert.deepEqual(await client.listLogDates({ service }), {
+            success: true,
+            data: { dates: catalog, dataVersion: "90071992547409931234" }
+        });
+    }
+});
+
+test("preserves query filters and quoted ETags and accepts an empty 304 response", async () => {
+    let requests = 0;
+    const page = { records: [], nextPage: null, totalPages: 0 };
+    const client = new AxiosApiClient({
+        httpClient: create({
+            adapter: async (config) => {
+                requests += 1;
+                assert.equal(config.url, "/api/logs");
+                assert.deepEqual(config.params, {
+                    service: "main-api",
+                    date: "2026-12-30",
+                    page: 2,
+                    level: "warn",
+                    event: "http.request.failed"
+                });
+                if (requests === 1) {
+                    assert.equal(config.headers.get("If-None-Match"), undefined);
+                    return {
+                        ...response(config, page),
+                        headers: { etag: '"opaque-query"', "data-version": "service-version" }
+                    };
+                }
+
+                assert.equal(config.headers.get("If-None-Match"), '"opaque-query"');
+                return response(config, "", 304);
+            }
+        })
+    });
+    const params = {
+        service: "main-api",
+        date: "2026-12-30",
+        page: 2,
+        level: "warn",
+        event: "http.request.failed"
+    } as const;
+    assert.deepEqual(await client.readLogPage(params), {
+        success: true,
+        data: { ...page, version: '"opaque-query"', dataVersion: "service-version" }
+    });
+    assert.deepEqual(await client.readLogPage({ ...params, knownVersion: '"opaque-query"' }), {
+        success: true,
+        data: null
+    });
+});
+
+test("defaults to the first unfiltered page and rejects unexpected 304 or missing versions", async () => {
+    let requests = 0;
+    const client = new AxiosApiClient({
+        httpClient: create({
+            adapter: async (config) => {
+                requests += 1;
+                assert.deepEqual(config.params, {
+                    service: "main-api",
+                    date: "2026-12-30",
+                    page: 1,
+                    level: undefined,
+                    event: undefined
+                });
+                return requests === 1
+                    ? response(config, "", 304)
+                    : response(config, { records: [], nextPage: null, totalPages: 0 });
+            }
+        })
+    });
+    const params = { service: "main-api", date: "2026-12-30" } as const;
+    const unchanged = await client.readLogPage(params);
+    assert.equal(unchanged.success, false);
+    const missingVersion = await client.readLogPage(params);
+    assert.equal(missingVersion.success, false);
+    if (!missingVersion.success) {
+        assert.equal(missingVersion.error.code, "INVALID_RESPONSE");
+    }
+});
+
+test("preserves legacy log errors and structured authorization errors", async () => {
+    for (const status of [400, 401, 403, 404, 405, 500]) {
+        const body =
+            status === 401 || status === 403
+                ? { code: "ACCESS_DENIED", message: "No access" }
+                : { error: "Log request failed" };
+        const client = new AxiosApiClient({
+            httpClient: create({ adapter: async (config) => response(config, body, status) })
+        });
+        const result = await client.listLogDates({ service: "main-api" });
+        assert.deepEqual(result, {
+            success: false,
+            error: {
+                code: "code" in body ? body.code : "HTTP_ERROR",
+                message: "message" in body ? body.message : body.error,
+                status
+            }
+        });
+    }
+});
+
+test("creates, renews and deletes socket sessions with cookies, CSRF and no body", async () => {
+    const paths: string[] = [];
+    const session = { id: "session-id", expiresAt: "2026-12-30T12:00:00Z" };
+    const client = new AxiosApiClient({
+        httpClient: create({
+            adapter: async (config) => {
+                if (config.url === "/auth/web/csrf") {
+                    return response(config, CSRF);
+                }
+
+                assert.equal(config.withCredentials, true);
+                assert.equal(config.headers.get("X-XSRF-TOKEN"), CSRF.token);
+                assert.equal(config.data, undefined);
+                paths.push(`${config.method} ${config.url}`);
+                return response(
+                    config,
+                    config.method === "delete" ? undefined : session,
+                    config.method === "delete" ? 204 : 200
+                );
+            }
+        })
+    });
+    assert.deepEqual(await client.createSocketSession(), { success: true, data: session });
+    assert.deepEqual(await client.refreshSocketSession({ id: session.id }), { success: true, data: session });
+    assert.deepEqual(await client.deleteSocketSession({ id: session.id }), { success: true, data: undefined });
+    assert.deepEqual(paths, [
+        "post /socket-sessions",
+        "post /socket-sessions/session-id/refresh",
+        "delete /socket-sessions/session-id"
+    ]);
+});
+
+test("accepts an empty daily catalog", async () => {
+    const client = new AxiosApiClient({
+        httpClient: create({
+            adapter: async function emptyCatalog(config) {
+                return { ...response(config, []), headers: { "data-version": "empty-service" } };
+            }
+        })
+    });
+    assert.deepEqual(await client.listLogDates({ service: "api-spring" }), {
+        success: true,
+        data: { dates: [], dataVersion: "empty-service" }
+    });
+});
+
+test("encodes exact event names and combines event and level in the HTTP query", async (context) => {
+    const event = "HTTP.request/failed?reason=a+b&name=á";
+    const server = createServer((request, responseMessage) => {
+        const url = new URL(request.url!, "http://localhost");
+        assert.equal(request.method, "GET");
+        assert.equal(url.pathname, "/api/logs");
+        assert.equal(url.searchParams.get("service"), "api-spring");
+        assert.equal(url.searchParams.get("date"), "2026-12-30");
+        assert.equal(url.searchParams.get("event"), event);
+        assert.equal(url.searchParams.getAll("event").length, 1);
+        assert.equal(url.searchParams.get("level"), "error");
+        assert.equal(url.searchParams.get("page"), "1");
+        assert.equal(url.searchParams.has("knownVersion"), false);
+        assert.equal(request.headers["if-none-match"], '"exact-query"');
+        responseMessage.writeHead(200, {
+            "Content-Type": "application/json",
+            "Data-Version": "catalog-version",
+            ETag: '"new-query"'
+        });
+        responseMessage.end(JSON.stringify({ records: [], nextPage: null, totalPages: 0 }));
+    });
+    context.after(() => {
+        server.closeAllConnections();
+        server.close();
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    const client = new AxiosApiClient({
+        httpClient: create({ baseURL: `http://127.0.0.1:${address.port}`, proxy: false })
+    });
+    assert.deepEqual(
+        await client.readLogPage({
+            service: "api-spring",
+            date: "2026-12-30",
+            level: "error",
+            event,
+            knownVersion: '"exact-query"'
+        }),
+        {
+            success: true,
+            data: { records: [], nextPage: null, totalPages: 0, version: '"new-query"', dataVersion: "catalog-version" }
+        }
+    );
 });
