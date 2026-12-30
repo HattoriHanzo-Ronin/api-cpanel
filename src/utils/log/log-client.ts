@@ -1,26 +1,28 @@
 import LOG_API_PATH from "../../config/log/log-api-path";
-import type { ListLogDatesParams, LogPage, ReadLogPageParams } from "../../types/log/log-record";
-import type { OperationContextValue } from "../../types/operation/operation-context";
+import type { ListLogDatesParams, LogPage, ReadLogPageParams, VersionedLogPage } from "../../types/log/log-record";
 
 /**
  * Reads local logs through the application's HTTP endpoint
  *
  * @author HattoriHanzo-Ronin
  */
-export default class LogClient implements OperationContextValue {
+export default class LogClient {
     /**
      * Returns available dates for a logging service
+     *
      * @param {LogService} params.service Selected logging service
      * @returns {Promise<string[]>} Available UTC dates
      */
-    async listLogDates(params: ListLogDatesParams) {
-        const response = await LogClient.request(new URLSearchParams({ service: params.service }));
+    async listLogDates(params: ListLogDatesParams): Promise<string[]> {
+        const { service } = params;
+        const response = await LogClient.request(new URLSearchParams({ service }));
         const dates: string[] = await response.json();
         return dates;
     }
 
     /**
      * Returns a page of records for a service and date
+     *
      * @param {LogService} params.service Selected logging service
      * @param {string} params.date UTC log date
      * @param {number} [params.page] Page number starting at one
@@ -28,7 +30,7 @@ export default class LogClient implements OperationContextValue {
      * @param {string} [params.knownVersion] Previously read page version
      * @returns {Promise<VersionedLogPage | null>} Page data, or null when unchanged
      */
-    async readLogPage(params: ReadLogPageParams) {
+    async readLogPage(params: ReadLogPageParams): Promise<VersionedLogPage | null> {
         const { service, date, page = 1, level, knownVersion } = params;
         const query = new URLSearchParams({ service, date, page: String(page) });
         if (level !== undefined) {

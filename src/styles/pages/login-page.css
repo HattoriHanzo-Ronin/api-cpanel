@@ -1,0 +1,45 @@
+.login-page {
+    display: grid;
+    place-items: center;
+    min-height: 100dvh;
+    padding: 24px;
+    box-sizing: border-box;
+    background: #fbf7ef;
+    color: #142625;
+}
+.login-page[data-theme="dark"] {
+    background: #132427;
+    color: #f0fffd;
+}
+.login-form {
+    display: grid;
+    gap: 12px;
+    width: min(100%, 24rem);
+}
+.login-form h1 {
+    margin: 0 0 16px;
+}
+.login-form input,
+.login-form button {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #72918c;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+.login-form button {
+    margin-top: 12px;
+    background: #00857a;
+    color: white;
+    cursor: pointer;
+}
+.login-form button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+.login-form :is(input, button):focus-visible {
+    outline: 2px solid #00d2ac;
+    outline-offset: 2px;
+}

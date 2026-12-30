@@ -1,4 +1,6 @@
-import { Navigate, Outlet, Route, Routes } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
+import { useAppContext } from "./components/app-context-provider";
+import LoginPage from "./pages/login-page";
 import NavigationMenu from "./components/navigation-menu";
 import { useTheme } from "./components/theme-provider";
 import NAVIGATION_ROUTES from "./config/navigation/navigation-routes";
@@ -7,6 +9,7 @@ import UserDetailsPage from "./pages/user-details-page";
 import UsersPage from "./pages/users-page";
 
 const {
+    LOGIN: { path: LOGIN_PATH },
     LOGS: { path: LOGS_PATH },
     USERS,
     PROFILE
@@ -14,6 +17,16 @@ const {
 
 function NavigationLayout() {
     const { mode } = useTheme();
+    const { isAuthenticated, isRestoring } = useAppContext();
+    const { pathname, search } = useLocation();
+
+    if (isRestoring) {
+        return <p role="status">Restaurando sesión…</p>;
+    }
+
+    if (!isAuthenticated) {
+        return <Navigate to={`${LOGIN_PATH}?returnTo=${encodeURIComponent(pathname + search)}`} replace />;
+    }
 
     return (
         <div className="app-shell" data-theme={mode}>
@@ -28,6 +41,7 @@ function NavigationLayout() {
 export default function App() {
     return (
         <Routes>
+            <Route path={LOGIN_PATH} element={<LoginPage />} />
             <Route element={<NavigationLayout />}>
                 <Route index element={<Navigate to={LOGS_PATH} replace />} />
                 <Route path={LOGS_PATH} element={<LogsPage />} />
