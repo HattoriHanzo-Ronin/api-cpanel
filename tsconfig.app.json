@@ -22,6 +22,5 @@
         "erasableSyntaxOnly": true,
         "noFallthroughCasesInSwitch": true
     },
-    "include": ["src"],
-    "exclude": ["src/config/environment.ts", "src/utils/log/log-reader-util.ts"]
+    "include": ["src"]
 }

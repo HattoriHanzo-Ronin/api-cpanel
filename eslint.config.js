@@ -4,8 +4,6 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-const NODE_SOURCE_FILES = ["src/config/environment.ts", "src/utils/log/log-reader-util.ts"];
-
 export default defineConfig([
     globalIgnores(["dist/", "coverage/", "docs/"]),
     js.configs.recommended,
@@ -40,7 +38,6 @@ export default defineConfig([
     },
     {
         files: ["src/**/*.{ts,tsx}"],
-        ignores: NODE_SOURCE_FILES,
         languageOptions: { globals: globals.browser },
         plugins: { "react-hooks": reactHooks },
         rules: {
@@ -49,7 +46,7 @@ export default defineConfig([
         }
     },
     {
-        files: ["eslint.config.js", "vite.config.ts", "vite.log-api.ts", ...NODE_SOURCE_FILES],
+        files: ["eslint.config.js", "vite.config.ts"],
         languageOptions: { globals: globals.node }
     }
 ]);
