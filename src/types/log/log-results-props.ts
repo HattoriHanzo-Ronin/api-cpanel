@@ -1,4 +1,4 @@
-import type { OperationContextValue } from "../operation/operation-context";
+import type OperationContextValue from "../operation/operation-context";
 import type { LogLevel, LogService } from "./log-record";
 
 export default interface LogResultsProps {

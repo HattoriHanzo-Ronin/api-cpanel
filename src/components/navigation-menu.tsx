@@ -1,5 +1,7 @@
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { Link, NavLink, useMatch } from "react-router";
+import { useAppContext } from "./app-context-provider";
+import { useOperationContext } from "./operation-provider";
 import NAVIGATION_ROUTES from "../config/navigation/navigation-routes";
 import "../styles/components/navigation-menu.css";
 
@@ -12,9 +14,31 @@ const PRIMARY_ROUTES = [LOGS, USERS] as const;
 const BRAND_ICON_URL = `${import.meta.env.BASE_URL}assets/dark-favicon.png`;
 
 export default function NavigationMenu() {
+    const { user } = useAppContext();
+    const { username } = user ?? {};
+    const { authManager } = useOperationContext();
+    const [loggingOut, setLoggingOut] = useState<boolean>(false);
+    const [logoutError, setLogoutError] = useState<string | null>(null);
     const accountMenuId = useId();
     const accountMenu = useRef<HTMLDivElement>(null);
     const isProfileActive = useMatch(PROFILE_PATH) !== null;
+
+    async function logout(): Promise<void> {
+        if (loggingOut) {
+            return;
+        }
+
+        setLoggingOut(true);
+        setLogoutError(null);
+        try {
+            const result = await authManager.logout();
+            if (!result.success) {
+                setLogoutError(result.error.message);
+            }
+        } finally {
+            setLoggingOut(false);
+        }
+    }
 
     return (
         <header className="app-header">
@@ -41,16 +65,23 @@ export default function NavigationMenu() {
                     data-active={isProfileActive}
                 >
                     <span className={`nav-icon nav-icon--${PROFILE_ICON}`} aria-hidden="true" />
-                    Admin
+                    {typeof username === "string" ? username : "Cuenta"}
                     <span className="app-account-chevron" aria-hidden="true" />
                 </button>
                 <div className="app-account-menu" id={accountMenuId} popover="auto" ref={accountMenu}>
                     <NavLink to={PROFILE_PATH} onClick={() => accountMenu.current?.hidePopover()}>
                         {PROFILE_LABEL}
                     </NavLink>
-                    <button type="button" disabled>
-                        Cerrar sesión
+                    <button
+                        type="button"
+                        disabled={loggingOut}
+                        onClick={() => {
+                            void logout();
+                        }}
+                    >
+                        {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
                     </button>
+                    {logoutError && <p role="alert">{logoutError}</p>}
                 </div>
             </div>
         </header>
