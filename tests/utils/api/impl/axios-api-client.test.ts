@@ -6,7 +6,13 @@ import { AxiosError, create, type AxiosResponse, type InternalAxiosRequestConfig
 import AxiosApiClient from "../../../../src/utils/api/impl/axios-api-client.ts";
 
 const CSRF = { token: "csrf", headerName: "X-XSRF-TOKEN", parameterName: "_csrf" };
-const USER = { username: "admin", roles: ["ADMIN"], extra: { scope: "ADMIN" } };
+const USER = {
+    id: "11111111-1111-4111-8111-111111111111",
+    username: "admin",
+    roles: ["ADMIN"],
+    scope: ["ADMIN"],
+    extra: { scope: "ADMIN" }
+};
 
 function response(config: InternalAxiosRequestConfig, data: unknown, status = 200): AxiosResponse<unknown> {
     const result = { config, data, status, statusText: String(status), headers: {} };
@@ -342,4 +348,122 @@ test("encodes exact event names and combines event and level in the HTTP query",
             data: { records: [], nextPage: null, totalPages: 0, version: '"new-query"', dataVersion: "catalog-version" }
         }
     );
+});
+
+test("lists users with opaque versions and retrieves basic or ACL details", async () => {
+    const user = {
+        id: "user-id",
+        username: "operator",
+        active: true,
+        created_at: "2026-12-30T00:00:00Z",
+        updated_at: null
+    };
+    const paths: string[] = [];
+    const client = new AxiosApiClient({
+        httpClient: create({
+            adapter: async (config) => {
+                assert.equal(config.method, "get");
+                assert.equal(config.withCredentials, true);
+                assert.equal(config.headers.Accept, "application/json");
+                assert.equal(config.headers.get("If-None-Match"), undefined);
+                paths.push(config.url!);
+                return config.url === "/users"
+                    ? { ...response(config, [user]), headers: { "data-version": "90071992547409931234" } }
+                    : response(config, { ...user, roles: ["FTP"] });
+            }
+        })
+    });
+    assert.deepEqual(await client.listUsers(), {
+        success: true,
+        data: { users: [user], version: "90071992547409931234" }
+    });
+    assert.deepEqual(await client.getUser({ id: user.id }), { success: true, data: { ...user, roles: ["FTP"] } });
+    assert.deepEqual(paths, ["/users", "/users/user-id"]);
+});
+
+test("user mutations send exact partial bodies with cookies and CSRF", async () => {
+    const requests: { method?: string; url?: string; data: unknown }[] = [];
+    const user = {
+        id: "user-id",
+        username: "operator",
+        active: true,
+        created_at: "2026-12-30T00:00:00Z",
+        updated_at: null,
+        roles: ["ADMIN"],
+        scope: ["ADMIN"]
+    };
+    const client = new AxiosApiClient({
+        httpClient: create({
+            adapter: async (config) => {
+                if (config.url === "/auth/web/csrf") {
+                    return response(config, CSRF);
+                }
+
+                assert.equal(config.withCredentials, true);
+                assert.equal(config.headers.get("X-XSRF-TOKEN"), CSRF.token);
+                requests.push({
+                    method: config.method,
+                    url: config.url,
+                    data: config.data === undefined ? undefined : JSON.parse(config.data)
+                });
+                if (config.url === "/users/password") {
+                    return response(config, "", 200);
+                }
+
+                return response(
+                    config,
+                    config.method === "delete" ? { id: user.id } : user,
+                    config.method === "post" ? 201 : 200
+                );
+            }
+        })
+    });
+    const createRequest = {
+        username: "operator",
+        password: "ExamplePass123!",
+        active: true,
+        roles: ["ADMIN"] as const,
+        scope: ["ADMIN"] as const
+    };
+    assert.equal((await client.createUser(createRequest)).success, true);
+    assert.equal((await client.updateUser({ id: user.id, scope: ["ADMIN", "NET"] })).success, true);
+    assert.deepEqual(
+        await client.changeOwnPassword({ currentPassword: "ExamplePass123!", newPassword: "AnotherPass456!" }),
+        { success: true, data: undefined }
+    );
+    assert.deepEqual(await client.deleteUser({ id: user.id }), { success: true, data: { id: user.id } });
+    assert.deepEqual(requests, [
+        { method: "post", url: "/users", data: createRequest },
+        { method: "patch", url: "/users", data: { id: user.id, scope: ["ADMIN", "NET"] } },
+        {
+            method: "patch",
+            url: "/users/password",
+            data: { currentPassword: "ExamplePass123!", newPassword: "AnotherPass456!" }
+        },
+        { method: "delete", url: "/users/user-id", data: undefined }
+    ]);
+});
+
+test("user business errors preserve validation, permissions, missing accounts and deletion conflicts", async () => {
+    for (const [status, code] of [
+        [400, "VALIDATION_FAILED"],
+        [401, "USER_INCORRECT_PASSWORD"],
+        [403, "ACL_PERMISSION_DENIED"],
+        [404, "USER_NOT_FOUND"],
+        [409, "USER_HAS_FTP_OPERATIONS"],
+        [409, "USER_USERNAME_ALREADY_EXISTS"]
+    ] as const) {
+        const error = { code, message: "Request rejected", details: { field: "username", message: "Invalid" } };
+        const client = new AxiosApiClient({
+            httpClient: create({
+                adapter: async function rejectUserRequest(config) {
+                    return config.url === "/auth/web/csrf" ? response(config, CSRF) : response(config, error, status);
+                }
+            })
+        });
+        assert.deepEqual(await client.updateUser({ id: "user-id", username: "renamed" }), {
+            success: false,
+            error: { ...error, status }
+        });
+    }
 });
