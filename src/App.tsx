@@ -5,6 +5,8 @@ import NavigationMenu from "./components/navigation-menu";
 import { useTheme } from "./components/theme-provider";
 import NAVIGATION_ROUTES from "./config/navigation/navigation-routes";
 import LogsPage from "./pages/logs-page";
+import ProfilePage from "./pages/profile-page";
+import UserCreatePage from "./pages/user-create-page";
 import UserDetailsPage from "./pages/user-details-page";
 import UsersPage from "./pages/users-page";
 
@@ -46,9 +48,10 @@ export default function App() {
                 <Route index element={<Navigate to={LOGS_PATH} replace />} />
                 <Route path={LOGS_PATH} element={<LogsPage />} />
                 <Route path={USERS.path} element={<UsersPage />}>
+                    <Route path="new" element={<UserCreatePage />} />
                     <Route path=":userId" element={<UserDetailsPage />} />
                 </Route>
-                <Route path={PROFILE.path} element={null} />
+                <Route path={PROFILE.path} element={<ProfilePage />} />
                 <Route path="*" element={<Navigate to={LOGS_PATH} replace />} />
             </Route>
         </Routes>

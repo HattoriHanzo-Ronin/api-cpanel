@@ -1,18 +1,23 @@
 import { create } from "axios";
 import { createContext, useCallback, useContext, useEffect, useState, type PropsWithChildren } from "react";
+import USER_ERROR from "../config/user/user-error";
 import SOCKET_ERROR from "../config/socket/socket-error";
-import type { ApiResponse } from "../types/api/api-response";
+import type { ApiError, ApiResponse } from "../types/api/api-response";
 import type OperationContextValue from "../types/operation/operation-context";
 import type ApiClient from "../utils/api/api-client";
 import AxiosApiClient from "../utils/api/impl/axios-api-client";
 import type AuthManager from "../utils/auth/auth-manager";
 import CookieAuthManager from "../utils/auth/impl/cookie-auth-manager";
-import type LogSubscription from "../utils/log/log-subscription";
-import SocketLogSubscription from "../utils/log/impl/socket-log-subscription";
+import type ResourceSubscription from "../utils/socket/resource-subscription";
+import SocketResourceSubscription from "../utils/socket/impl/socket-resource-subscription";
 import { useAppContext } from "./app-context-provider";
 
-const { SESSION_INVALID } = SOCKET_ERROR;
 const OPERATION_CONTEXT = createContext<OperationContextValue | undefined>(undefined);
+
+function requiresSessionRenewal(error: ApiError): boolean {
+    const { status, code } = error;
+    return status === 401 && code !== SOCKET_ERROR.SESSION_INVALID && code !== USER_ERROR.INCORRECT_PASSWORD;
+}
 
 export function useOperationContext(): OperationContextValue {
     return useContext(OPERATION_CONTEXT)!;
@@ -30,7 +35,7 @@ export default function OperationProvider(props: PropsWithChildren) {
         ): Promise<ApiResponse<T>> {
             const revision = authManager.getRevision();
             let result = await request(apiClient);
-            if (!result.success && result.error.status === 401 && result.error.code !== SESSION_INVALID) {
+            if (!result.success && requiresSessionRenewal(result.error)) {
                 const restored = await authManager.restoreSessionResult({ requestRevision: revision });
                 if (!restored.success && restored.error) {
                     return { success: false, error: restored.error };
@@ -38,7 +43,7 @@ export default function OperationProvider(props: PropsWithChildren) {
 
                 if (restored.success) {
                     result = await request(apiClient);
-                    if (!result.success && result.error.status === 401 && result.error.code !== SESSION_INVALID) {
+                    if (!result.success && requiresSessionRenewal(result.error)) {
                         authManager.clearSession();
                     }
                 }
@@ -49,8 +54,12 @@ export default function OperationProvider(props: PropsWithChildren) {
         [apiClient, authManager]
     );
 
-    const [logSubscription] = useState<LogSubscription>(
-        () => new SocketLogSubscription({ executeApiRequest, createSocket: (url) => new WebSocket(url) })
+    const [logSubscription] = useState<ResourceSubscription>(
+        () => new SocketResourceSubscription({ executeApiRequest, createSocket: (url) => new WebSocket(url) })
+    );
+
+    const [userSubscription] = useState<ResourceSubscription>(
+        () => new SocketResourceSubscription({ executeApiRequest, createSocket: (url) => new WebSocket(url) })
     );
 
     useEffect(() => {
@@ -67,6 +76,7 @@ export default function OperationProvider(props: PropsWithChildren) {
         <OPERATION_CONTEXT.Provider
             value={{
                 logSubscription,
+                userSubscription,
                 authManager,
                 executeApiRequest
             }}

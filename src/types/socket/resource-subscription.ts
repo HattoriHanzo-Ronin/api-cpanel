@@ -1,20 +1,22 @@
-import type { SocketSession } from "../socket/socket-session";
+import type { SocketSession } from "./socket-session";
 import type OperationContextValue from "../operation/operation-context";
-import type { LogService } from "./log-record";
+import type { LogService } from "../log/log-record";
 
-export interface LogSubscriptionParams {
-    readonly service: LogService;
+interface ResourceSubscriptionCallbacks {
     readonly onChange: () => void;
     readonly onError: (message: string | null) => void;
 }
 
-export interface LogSubscriptionDependencies<Socket> {
+export type ResourceSubscriptionParams = ResourceSubscriptionCallbacks &
+    ({ readonly entity: "logs"; readonly service: LogService } | { readonly entity: "users" });
+
+export interface ResourceSubscriptionDependencies<Socket> {
     readonly executeApiRequest: OperationContextValue["executeApiRequest"];
     readonly createSocket: (url: string) => Socket;
 }
 
-export interface LogSubscriptionState<Socket> {
-    readonly params: LogSubscriptionParams;
+export interface ResourceSubscriptionState<Socket> {
+    readonly params: ResourceSubscriptionParams;
     closed: boolean;
     retries: number;
     session?: SocketSession;

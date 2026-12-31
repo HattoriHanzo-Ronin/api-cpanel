@@ -1,17 +1,7 @@
-import type { User } from "./user";
+import type { UserDeletionResult, UserIdsParams } from "./user";
 
-export interface UserDetailsActions {
-    readonly updateUser: (user: User) => void;
-    readonly removeUsers: (userIds: readonly string[]) => void;
+export default interface UserDetailsContext {
+    readonly revision: number;
+    readonly refreshUsers: () => void;
+    readonly removeUsers: (params: UserIdsParams) => Promise<UserDeletionResult>;
 }
-
-/** User data and actions shared by the list and its details route */
-export interface UserDetailsContext extends UserDetailsActions {
-    readonly users: readonly User[] | undefined;
-}
-
-export interface UserDetailsFormProps extends UserDetailsActions {
-    readonly user: User;
-}
-
-export type UserDraft = Pick<User, "name" | "email" | "role" | "active">;

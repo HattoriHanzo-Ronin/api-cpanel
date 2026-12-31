@@ -301,6 +301,7 @@ export default function LogsPage() {
 
     useEffect(() => {
         logSubscription.start({
+            entity: "logs",
             service,
             onChange: () => setRevision((value) => value + 1),
             onError: setSubscriptionError
