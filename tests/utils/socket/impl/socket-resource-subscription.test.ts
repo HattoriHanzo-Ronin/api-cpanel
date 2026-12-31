@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { AxiosError, create, type InternalAxiosRequestConfig } from "axios";
 import type { ApiError } from "../../../../src/types/api/api-response.ts";
 import AxiosApiClient from "../../../../src/utils/api/impl/axios-api-client.ts";
-import SocketLogSubscription from "../../../../src/utils/log/impl/socket-log-subscription.ts";
+import SocketResourceSubscription from "../../../../src/utils/socket/impl/socket-resource-subscription.ts";
 
 const CSRF = { token: "csrf", headerName: "X-XSRF-TOKEN", parameterName: "_csrf" };
 
@@ -14,6 +14,7 @@ function createFixture(
         failure?: (config: InternalAxiosRequestConfig) => ApiError | undefined;
     } = {}
 ) {
+    const { createSession, failure: requestFailure } = options;
     const sockets: WebSocket[] = [];
     const sent: string[] = [];
     const deleted: string[] = [];
@@ -24,7 +25,7 @@ function createFixture(
     const apiClient = new AxiosApiClient({
         httpClient: create({
             adapter: async (config: InternalAxiosRequestConfig) => {
-                const failure = options.failure?.(config);
+                const failure = requestFailure?.(config);
                 if (failure) {
                     throw new AxiosError("Request failed", undefined, config, undefined, {
                         config,
@@ -37,7 +38,7 @@ function createFixture(
 
                 let data: unknown = CSRF;
                 if (config.url === "/socket-sessions") {
-                    await options.createSession?.();
+                    await createSession?.();
                     sessions += 1;
                     data = { id: `session-${sessions}`, expiresAt: new Date(Date.now() + 20000).toISOString() };
                 }
@@ -60,7 +61,7 @@ function createFixture(
         value: new URL("https://panel.example.test/logs"),
         configurable: true
     });
-    const subscription = new SocketLogSubscription({
+    const subscription = new SocketResourceSubscription({
         executeApiRequest: (request) => request(apiClient),
         createSocket: (url) => {
             assert.equal(url, `wss://panel.example.test/events/session-${sessions}`);
@@ -81,6 +82,7 @@ function createFixture(
         }
     });
     const params = {
+        entity: "logs" as const,
         service: "main-api" as const,
         onChange: () => {
             changes += 1;
@@ -368,4 +370,19 @@ test("stops recovery after renewal is denied by permissions", async (context) =>
     await setImmediate();
     assert.equal(counts().sessions, 1);
     assert.deepEqual(deleted, ["/socket-sessions/session-1"]);
+});
+
+test("users subscriptions receive global user versions without a service field", async (context) => {
+    const { subscription, params, sockets, sent, counts } = createFixture();
+    context.after(() => subscription.stop());
+    const { onChange, onError } = params;
+    subscription.start({ entity: "users", onChange, onError });
+    await setImmediate();
+    const socket = sockets[0]!;
+    open(socket);
+    assert.deepEqual(sent, ['{"entities":["users"]}']);
+    sendMessage(socket, { entity: "logs", service: "main-api", version: "other" });
+    sendMessage(socket, { entity: "users", version: "90071992547409931234" });
+    sendMessage(socket, { entity: "users", version: "90071992547409931234" });
+    assert.equal(counts().changes, 2);
 });

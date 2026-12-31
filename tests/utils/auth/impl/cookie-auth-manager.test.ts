@@ -8,7 +8,7 @@ import CookieAuthManager from "../../../../src/utils/auth/impl/cookie-auth-manag
 import AxiosApiClient from "../../../../src/utils/api/impl/axios-api-client.ts";
 
 const CSRF = { token: "csrf", headerName: "X-XSRF-TOKEN", parameterName: "_csrf" };
-const USER = { username: "admin", roles: ["ADMIN"] };
+const USER: SessionUser = { id: "11111111-1111-4111-8111-111111111111", username: "admin", roles: ["ADMIN"] };
 
 function response(config: InternalAxiosRequestConfig, data: unknown, status = 200): AxiosResponse<unknown> {
     const result = { config, data, status, statusText: String(status), headers: {} };
@@ -116,6 +116,24 @@ test("renews once before retrying an expired logout", async () => {
 
 test("invalid cookies clear the session and login can authenticate again", async () => {
     const apiClient: ApiClient = {
+        async listUsers() {
+            throw new Error("Unexpected user request");
+        },
+        async getUser() {
+            throw new Error("Unexpected user request");
+        },
+        async createUser() {
+            throw new Error("Unexpected user request");
+        },
+        async updateUser() {
+            throw new Error("Unexpected user request");
+        },
+        async changeOwnPassword() {
+            throw new Error("Unexpected user request");
+        },
+        async deleteUser() {
+            throw new Error("Unexpected user request");
+        },
         async listLogDates() {
             throw new Error("Unexpected log request");
         },
