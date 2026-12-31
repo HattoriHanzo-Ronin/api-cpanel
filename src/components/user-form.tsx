@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from "react";
 import { useAppContext } from "./app-context-provider";
 import { useOperationContext } from "./operation-provider";
+import PasswordInput from "./password-input";
 import USER_ROLES from "../config/user/user-roles";
 import type { OwnPasswordFormProps, UserDraft, UserFormAccount, UserFormProps } from "../types/user/user-form";
 import UserFormUtils from "../utils/user/user-form-utils";
@@ -78,9 +79,8 @@ function OwnPasswordForm(props: OwnPasswordFormProps) {
             <div className="users-panel user-details-fields">
                 <div className="user-detail-field">
                     <label htmlFor="user-currentPassword">Contraseña actual</label>
-                    <input
+                    <PasswordInput
                         id="user-currentPassword"
-                        type="password"
                         autoComplete="current-password"
                         required
                         minLength={12}
@@ -95,9 +95,8 @@ function OwnPasswordForm(props: OwnPasswordFormProps) {
                 </div>
                 <div className="user-detail-field">
                     <label htmlFor="user-newPassword">Nueva contraseña</label>
-                    <input
+                    <PasswordInput
                         id="user-newPassword"
-                        type="password"
                         autoComplete="new-password"
                         required
                         minLength={12}
@@ -292,9 +291,8 @@ export default function UserForm(props: UserFormProps) {
                     {!ownAccount && editing && (
                         <div className="user-detail-field">
                             <label htmlFor="user-password">{creating ? "Contraseña" : "Nueva contraseña"}</label>
-                            <input
+                            <PasswordInput
                                 id="user-password"
-                                type="password"
                                 autoComplete="new-password"
                                 value={password}
                                 required={creating}
