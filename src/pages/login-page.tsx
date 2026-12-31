@@ -3,6 +3,7 @@ import { Navigate, useLocation } from "react-router";
 import { useAppContext } from "../components/app-context-provider";
 import { useTheme } from "../components/theme-provider";
 import { useOperationContext } from "../components/operation-provider";
+import PasswordInput from "../components/password-input";
 import NAVIGATION_ROUTES from "../config/navigation/navigation-routes";
 import "../styles/pages/login-page.css";
 
@@ -62,9 +63,8 @@ export default function LoginPage() {
                     onChange={({ currentTarget }) => setUsername(currentTarget.value)}
                 />
                 <label htmlFor="login-password">Contraseña</label>
-                <input
+                <PasswordInput
                     id="login-password"
-                    type="password"
                     autoComplete="current-password"
                     required
                     value={password}

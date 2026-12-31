@@ -45,6 +45,7 @@
 .user-action,
 .users-search input,
 .user-detail-field > input,
+.user-detail-field .password-input-field,
 .user-status-switch {
     box-sizing: border-box;
     min-width: 0;
