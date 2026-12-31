@@ -1,6 +1,12 @@
+import type { UserRole } from "../user/user";
 import type { ApiError } from "../api/api-response";
 
-export type SessionUser = Readonly<Record<string, unknown>>;
+export interface SessionUser extends Readonly<Record<string, unknown>> {
+    readonly id: string;
+    readonly username: string;
+    readonly roles: readonly UserRole[];
+    readonly scope?: readonly UserRole[];
+}
 
 export interface LoginCredentials {
     readonly username: string;

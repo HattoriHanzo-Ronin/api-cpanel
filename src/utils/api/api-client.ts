@@ -2,6 +2,15 @@ import type { ApiResponse } from "../../types/api/api-response";
 import type { LoginCredentials, LoginResponse } from "../../types/auth/session";
 import type { ListLogDatesParams, LogDates, ReadLogPageParams, VersionedLogPage } from "../../types/log/log-record";
 import type { SocketSession, SocketSessionParams } from "../../types/socket/socket-session";
+import type {
+    ChangePasswordRequest,
+    CreateUserRequest,
+    UpdateUserRequest,
+    User,
+    UserIdParams,
+    UserList,
+    UserUsernameResult
+} from "../../types/user/user";
 
 /**
  * Authenticated API operations
@@ -9,6 +18,63 @@ import type { SocketSession, SocketSessionParams } from "../../types/socket/sock
  * @author HattoriHanzo-Ronin
  */
 export default interface ApiClient {
+    /**
+     * Returns users visible to the authenticated administrator
+     *
+     * @returns Authorized users and their opaque version
+     */
+    listUsers(): Promise<ApiResponse<UserList>>;
+
+    /**
+     * Returns an authorized user by identifier
+     *
+     * @param params.id User identifier
+     * @returns User details with the permitted ACL visibility
+     */
+    getUser(params: UserIdParams): Promise<ApiResponse<User>>;
+
+    /**
+     * Creates a user with explicit or inherited permissions
+     *
+     * @param request.username Username
+     * @param request.password Initial password
+     * @param request.active Account status
+     * @param request.roles Complete roles for superadministrator creation
+     * @param request.scope Administration scope when ADMIN is selected
+     * @returns Created user
+     */
+    createUser(request: CreateUserRequest): Promise<ApiResponse<User>>;
+
+    /**
+     * Updates only the supplied user fields
+     *
+     * @param request.id User identifier
+     * @param request.username Updated username
+     * @param request.password Password for another account
+     * @param request.active Updated status for another account
+     * @param request.roles Complete desired role set
+     * @param request.scope Complete desired administration scope
+     * @returns Updated user or the reduced own-username response
+     */
+    updateUser(request: UpdateUserRequest): Promise<ApiResponse<User | UserUsernameResult>>;
+
+    /**
+     * Changes the authenticated user's password
+     *
+     * @param request.currentPassword Current password
+     * @param request.newPassword New password
+     * @returns Password change outcome without a response body
+     */
+    changeOwnPassword(request: ChangePasswordRequest): Promise<ApiResponse<void>>;
+
+    /**
+     * Deletes an authorized user
+     *
+     * @param params.id User identifier
+     * @returns Deleted user identifier
+     */
+    deleteUser(params: UserIdParams): Promise<ApiResponse<UserIdParams>>;
+
     /**
      * Returns available UTC dates and their events for a logging service
      *

@@ -16,7 +16,7 @@ const BRAND_ICON_URL = `${import.meta.env.BASE_URL}assets/dark-favicon.png`;
 export default function NavigationMenu() {
     const { user } = useAppContext();
     const { username } = user ?? {};
-    const { authManager, logSubscription } = useOperationContext();
+    const { authManager, logSubscription, userSubscription } = useOperationContext();
     const [loggingOut, setLoggingOut] = useState<boolean>(false);
     const [logoutError, setLogoutError] = useState<string | null>(null);
     const accountMenuId = useId();
@@ -31,11 +31,12 @@ export default function NavigationMenu() {
         setLoggingOut(true);
         setLogoutError(null);
         try {
-            await logSubscription.pause();
+            await Promise.all([logSubscription.pause(), userSubscription.pause()]);
             const result = await authManager.logout();
             if (!result.success) {
                 setLogoutError(result.error.message);
                 logSubscription.restart();
+                userSubscription.restart();
             }
         } finally {
             setLoggingOut(false);

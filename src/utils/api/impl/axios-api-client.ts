@@ -1,3 +1,12 @@
+import USER_API_PATH from "../../../config/user/user-api-path.ts";
+import type {
+    ChangePasswordRequest,
+    CreateUserRequest,
+    UpdateUserRequest,
+    User,
+    UserIdParams,
+    UserUsernameResult
+} from "../../../types/user/user.ts";
 import { isAxiosError, type AxiosInstance } from "axios";
 import SOCKET_API_PATH from "../../../config/socket/socket-api-path.ts";
 import type { SocketSession, SocketSessionParams } from "../../../types/socket/socket-session.ts";
@@ -40,6 +49,54 @@ export default class AxiosApiClient implements ApiClient {
             }
 
             return config;
+        });
+    }
+
+    listUsers() {
+        return this.executeRequest(async () => {
+            const { data: users, headers } = await this.httpClient.get<readonly User[]>(USER_API_PATH);
+            const version = headers["data-version"];
+            if (typeof version !== "string") {
+                throw new Error("User list response is missing its version");
+            }
+
+            return { users, version };
+        });
+    }
+
+    getUser(params: UserIdParams) {
+        const { id } = params;
+        return this.executeRequest(async () => {
+            const { data } = await this.httpClient.get<User>(`${USER_API_PATH}/${encodeURIComponent(id)}`);
+            return data;
+        });
+    }
+
+    createUser(request: CreateUserRequest) {
+        return this.executeRequest(async () => {
+            const { data } = await this.httpClient.post<User>(USER_API_PATH, request);
+            return data;
+        });
+    }
+
+    updateUser(request: UpdateUserRequest) {
+        return this.executeRequest(async () => {
+            const { data } = await this.httpClient.patch<User | UserUsernameResult>(USER_API_PATH, request);
+            return data;
+        });
+    }
+
+    changeOwnPassword(request: ChangePasswordRequest) {
+        return this.executeRequest(async () => {
+            await this.httpClient.patch<void>(`${USER_API_PATH}/password`, request);
+        });
+    }
+
+    deleteUser(params: UserIdParams) {
+        const { id } = params;
+        return this.executeRequest(async () => {
+            const { data } = await this.httpClient.delete<UserIdParams>(`${USER_API_PATH}/${encodeURIComponent(id)}`);
+            return data;
         });
     }
 

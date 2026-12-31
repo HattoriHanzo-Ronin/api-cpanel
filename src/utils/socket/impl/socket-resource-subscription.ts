@@ -2,36 +2,36 @@ import SOCKET_ERROR from "../../../config/socket/socket-error.ts";
 import type { ApiError } from "../../../types/api/api-response.ts";
 import SOCKET_API_PATH from "../../../config/socket/socket-api-path.ts";
 import type {
-    LogSubscriptionDependencies,
-    LogSubscriptionParams,
-    LogSubscriptionState
-} from "../../../types/log/log-subscription.ts";
-import type LogSubscription from "../log-subscription.ts";
+    ResourceSubscriptionDependencies,
+    ResourceSubscriptionParams,
+    ResourceSubscriptionState
+} from "../../../types/socket/resource-subscription.ts";
+import type ResourceSubscription from "../resource-subscription.ts";
 
 /**
- * Authenticated WebSocket notifications for log changes
+ * Authenticated WebSocket notifications for resource changes
  *
  * @author HattoriHanzo-Ronin
  */
-export default class SocketLogSubscription implements LogSubscription {
+export default class SocketResourceSubscription implements ResourceSubscription {
     private static readonly MAX_TIMER_DELAY_MS = 2147483647;
     private static readonly RETRY_INTERVAL_MS = 1000;
     private static readonly RETRY_LIMIT = 3;
     private static readonly RECOVERY_INTERVAL_MS = 15000;
     private static readonly RECOVERABLE_ERRORS = new Set<string>(Object.values(SOCKET_ERROR));
-    private readonly dependencies: LogSubscriptionDependencies<WebSocket>;
-    private params: LogSubscriptionParams | undefined;
-    private state: LogSubscriptionState<WebSocket> | undefined;
+    private readonly dependencies: ResourceSubscriptionDependencies<WebSocket>;
+    private params: ResourceSubscriptionParams | undefined;
+    private state: ResourceSubscriptionState<WebSocket> | undefined;
     private cleanup: Promise<void> = Promise.resolve();
 
-    constructor(dependencies: LogSubscriptionDependencies<WebSocket>) {
+    constructor(dependencies: ResourceSubscriptionDependencies<WebSocket>) {
         this.dependencies = dependencies;
     }
 
-    start(params: LogSubscriptionParams) {
+    start(params: ResourceSubscriptionParams) {
         const stopped = this.stop();
         this.params = params;
-        const state: LogSubscriptionState<WebSocket> = { params, closed: false, retries: 0 };
+        const state: ResourceSubscriptionState<WebSocket> = { params, closed: false, retries: 0 };
         this.state = state;
         state.pending = stopped.then(async () => {
             if (!state.closed) {
@@ -65,7 +65,7 @@ export default class SocketLogSubscription implements LogSubscription {
         return this.cleanup;
     }
 
-    private async connect(state: LogSubscriptionState<WebSocket>): Promise<void> {
+    private async connect(state: ResourceSubscriptionState<WebSocket>): Promise<void> {
         const { executeApiRequest, createSocket } = this.dependencies;
         const result = await executeApiRequest((apiClient) => apiClient.createSocketSession());
         if (!result.success) {
@@ -90,7 +90,7 @@ export default class SocketLogSubscription implements LogSubscription {
         try {
             socket = createSocket(url.href);
         } catch {
-            state.params.onError("No se pudo conectar con las actualizaciones de logs.");
+            state.params.onError("No se pudo conectar con las actualizaciones.");
             await this.deleteSession(state);
             this.reconnect(state);
             return;
@@ -103,7 +103,7 @@ export default class SocketLogSubscription implements LogSubscription {
                 return;
             }
 
-            socket.send(JSON.stringify({ entities: ["logs"] }));
+            socket.send(JSON.stringify({ entities: [state.params.entity] }));
             state.version = undefined;
             state.error = undefined;
             state.params.onError(null);
@@ -117,7 +117,7 @@ export default class SocketLogSubscription implements LogSubscription {
         };
         socket.onerror = () => {
             if (!state.closed && state.socket === socket) {
-                state.params.onError("Se ha perdido la conexión de actualizaciones de logs.");
+                state.params.onError("Se ha perdido la conexión de actualizaciones.");
             }
         };
         socket.onclose = () => {
@@ -131,7 +131,7 @@ export default class SocketLogSubscription implements LogSubscription {
                 return;
             }
 
-            state.params.onError(state.error ?? "Las actualizaciones de logs están desconectadas.");
+            state.params.onError(state.error ?? "Las actualizaciones están desconectadas.");
             state.pending = this.deleteSession(state).then(() => {
                 if (state.canReconnect !== false) {
                     this.reconnect(state);
@@ -140,7 +140,7 @@ export default class SocketLogSubscription implements LogSubscription {
         };
     }
 
-    private receive(state: LogSubscriptionState<WebSocket>, data: unknown): void {
+    private receive(state: ResourceSubscriptionState<WebSocket>, data: unknown): void {
         if (typeof data !== "string") {
             return;
         }
@@ -171,9 +171,8 @@ export default class SocketLogSubscription implements LogSubscription {
 
         if (
             "entity" in message &&
-            message.entity === "logs" &&
-            "service" in message &&
-            message.service === state.params.service &&
+            message.entity === state.params.entity &&
+            (state.params.entity !== "logs" || ("service" in message && message.service === state.params.service)) &&
             "version" in message &&
             typeof message.version === "string" &&
             message.version !== state.version
@@ -184,7 +183,7 @@ export default class SocketLogSubscription implements LogSubscription {
         }
     }
 
-    private scheduleRenewal(state: LogSubscriptionState<WebSocket>): void {
+    private scheduleRenewal(state: ResourceSubscriptionState<WebSocket>): void {
         if (!state.session || state.closed) {
             return;
         }
@@ -200,11 +199,11 @@ export default class SocketLogSubscription implements LogSubscription {
             () => {
                 state.pending = this.renew(state);
             },
-            Math.min(Math.max(1, remaining / 2), SocketLogSubscription.MAX_TIMER_DELAY_MS)
+            Math.min(Math.max(1, remaining / 2), SocketResourceSubscription.MAX_TIMER_DELAY_MS)
         );
     }
 
-    private async renew(state: LogSubscriptionState<WebSocket>): Promise<void> {
+    private async renew(state: ResourceSubscriptionState<WebSocket>): Promise<void> {
         if (state.closed || !state.session) {
             return;
         }
@@ -237,7 +236,7 @@ export default class SocketLogSubscription implements LogSubscription {
         this.scheduleRenewal(state);
     }
 
-    private reconnect(state: LogSubscriptionState<WebSocket>): void {
+    private reconnect(state: ResourceSubscriptionState<WebSocket>): void {
         if (state.closed || state.canReconnect === false) {
             return;
         }
@@ -245,20 +244,20 @@ export default class SocketLogSubscription implements LogSubscription {
         clearTimeout(state.reconnectTimer);
         state.retries += 1;
         const delay =
-            state.retries <= SocketLogSubscription.RETRY_LIMIT
-                ? state.retries * SocketLogSubscription.RETRY_INTERVAL_MS
-                : SocketLogSubscription.RECOVERY_INTERVAL_MS;
+            state.retries <= SocketResourceSubscription.RETRY_LIMIT
+                ? state.retries * SocketResourceSubscription.RETRY_INTERVAL_MS
+                : SocketResourceSubscription.RECOVERY_INTERVAL_MS;
         state.reconnectTimer = setTimeout(() => {
             state.pending = this.connect(state);
         }, delay);
     }
 
-    private async release(state: LogSubscriptionState<WebSocket>): Promise<void> {
+    private async release(state: ResourceSubscriptionState<WebSocket>): Promise<void> {
         await state.pending;
         await this.deleteSession(state);
     }
 
-    private async deleteSession(state: LogSubscriptionState<WebSocket>): Promise<void> {
+    private async deleteSession(state: ResourceSubscriptionState<WebSocket>): Promise<void> {
         const session = state.session;
         state.session = undefined;
         if (session) {
@@ -267,7 +266,7 @@ export default class SocketLogSubscription implements LogSubscription {
         }
     }
 
-    private closeSocket(state: LogSubscriptionState<WebSocket>): void {
+    private closeSocket(state: ResourceSubscriptionState<WebSocket>): void {
         const socket = state.socket;
         state.socket = undefined;
         clearTimeout(state.renewalTimer);
@@ -282,7 +281,7 @@ export default class SocketLogSubscription implements LogSubscription {
 
     private canRecover(error: ApiError): boolean {
         const { code, status } = error;
-        if (SocketLogSubscription.RECOVERABLE_ERRORS.has(code)) {
+        if (SocketResourceSubscription.RECOVERABLE_ERRORS.has(code)) {
             return true;
         }
 
