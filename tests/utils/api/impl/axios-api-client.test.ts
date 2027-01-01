@@ -467,3 +467,171 @@ test("user business errors preserve validation, permissions, missing accounts an
         });
     }
 });
+
+test("reads every persisted operation endpoint with exact filters and opaque Data-Version", async () => {
+    const device = {
+        id: "device-op",
+        device_id: "device",
+        type: "UPDATE",
+        status: "FAILED",
+        created_at: "2026-12-31T12:00:00Z",
+        items: [
+            {
+                id: "item",
+                router_id: "router",
+                ctype: "WIFI",
+                action: "DEL",
+                key: null,
+                position: 1,
+                status: "FAILED",
+                old_mac: "AA:BB:CC:DD:EE:FF"
+            }
+        ]
+    };
+    const ftp = {
+        id: "ftp-op",
+        parent_id: "parent",
+        user_id: "owner",
+        queue_position: 0,
+        type: "MOVE",
+        status: "QUEUED",
+        created_at: "2026-12-31T12:00:00Z",
+        items: [{ id: "item", operation_id: "ftp-op", source_path: "file", destination_path: null, status: "PENDING" }]
+    };
+    const requests: { url?: string; params: unknown }[] = [];
+    const client = new AxiosApiClient({
+        httpClient: create({
+            adapter: async (config) => {
+                assert.equal(config.method, "get");
+                assert.equal(config.withCredentials, true);
+                assert.equal(config.headers.Accept, "application/json");
+                assert.equal(config.headers.get("If-None-Match"), undefined);
+                requests.push({ url: config.url, params: config.params });
+                return {
+                    ...response(config, {
+                        page: 2,
+                        pageSize: 10,
+                        data: [config.url?.endsWith("/ftp") ? ftp : device],
+                        hasMore: true
+                    }),
+                    headers: { "data-version": "90071992547409931234" }
+                };
+            }
+        })
+    });
+    const devicesQuery = {
+        page: 2,
+        pageSize: 10,
+        deviceId: "device",
+        routerId: "router",
+        type: "UPDATE" as const,
+        status: "FAILED" as const
+    };
+    const ftpQuery = {
+        page: 2,
+        pageSize: 10,
+        userId: "owner",
+        parentId: "parent",
+        type: "MOVE" as const,
+        status: "QUEUED" as const
+    };
+    assert.deepEqual(await client.listDeviceOperations(devicesQuery), {
+        success: true,
+        data: { page: 2, pageSize: 10, data: [device], hasMore: true, version: "90071992547409931234" }
+    });
+    assert.deepEqual(await client.listFtpOperations(ftpQuery), {
+        success: true,
+        data: { page: 2, pageSize: 10, data: [ftp], hasMore: true, version: "90071992547409931234" }
+    });
+    assert.deepEqual(requests, [
+        { url: "/operations/devices", params: devicesQuery },
+        { url: "/operations/ftp", params: ftpQuery }
+    ]);
+});
+
+test("operation pages accept empty data but require a dataset version and reject 304", async () => {
+    for (const outcome of ["empty", "unversioned", "not-modified"] as const) {
+        const client = new AxiosApiClient({
+            httpClient: create({
+                adapter: async function operationResponse(config) {
+                    return {
+                        ...response(
+                            config,
+                            { page: 1, pageSize: 25, data: [], hasMore: false },
+                            outcome === "not-modified" ? 304 : 200
+                        ),
+                        headers: outcome === "unversioned" ? {} : { "data-version": "0" }
+                    };
+                }
+            })
+        });
+        const result = await client.listFtpOperations({});
+        if (outcome === "empty") {
+            assert.deepEqual(result, {
+                success: true,
+                data: { page: 1, pageSize: 25, data: [], hasMore: false, version: "0" }
+            });
+        } else {
+            assert.equal(result.success, false);
+        }
+    }
+});
+
+test("manual device resolution encodes both identifiers, sends cookies and CSRF, and accepts an empty 204", async () => {
+    const requests: unknown[] = [];
+    const client = new AxiosApiClient({
+        httpClient: create({
+            adapter: async function operationResponse(config) {
+                if (config.url === "/auth/web/csrf") {
+                    return response(config, CSRF);
+                }
+
+                assert.equal(config.withCredentials, true);
+                assert.equal(config.headers.get("X-XSRF-TOKEN"), CSRF.token);
+                requests.push({ method: config.method, path: config.url, body: JSON.parse(config.data) });
+                return response(config, "", 204);
+            }
+        })
+    });
+    assert.deepEqual(
+        await client.resolveDeviceOperationItem({ id: "operation/id", itemId: "item/id", resolved: true }),
+        { success: true, data: undefined }
+    );
+    assert.deepEqual(
+        await client.resolveDeviceOperationItem({ id: "operation/id", itemId: "item/id", resolved: false }),
+        { success: true, data: undefined }
+    );
+    assert.deepEqual(requests, [
+        { method: "patch", path: "/operations/devices/operation%2Fid/items/item%2Fid", body: { resolved: true } },
+        { method: "patch", path: "/operations/devices/operation%2Fid/items/item%2Fid", body: { resolved: false } }
+    ]);
+});
+
+test("operation validation, permission errors and stale resolution items preserve API details", async () => {
+    for (const [status, code] of [
+        [400, "VALIDATION_FAILED"],
+        [403, "ACL_PERMISSION_DENIED"],
+        [404, "DEVICE_OPERATION_ITEM_NOT_FOUND"]
+    ] as const) {
+        const error = {
+            code,
+            message: "Operation rejected",
+            details: [{ field: "deviceId", message: "Invalid identifier" }]
+        };
+        const client = new AxiosApiClient({
+            httpClient: create({
+                adapter: async function operationResponse(config) {
+                    return config.url === "/auth/web/csrf" ? response(config, CSRF) : response(config, error, status);
+                }
+            })
+        });
+        assert.deepEqual(await client.listDeviceOperations({ deviceId: "invalid" }), {
+            success: false,
+            error: { ...error, status }
+        });
+        assert.deepEqual(await client.resolveDeviceOperationItem({ id: "operation", itemId: "item", resolved: true }), {
+            success: false,
+            error: { ...error, status }
+        });
+    }
+});

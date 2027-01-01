@@ -116,6 +116,15 @@ test("renews once before retrying an expired logout", async () => {
 
 test("invalid cookies clear the session and login can authenticate again", async () => {
     const apiClient: ApiClient = {
+        async listDeviceOperations() {
+            throw new Error("Unexpected operation request");
+        },
+        async listFtpOperations() {
+            throw new Error("Unexpected operation request");
+        },
+        async resolveDeviceOperationItem() {
+            throw new Error("Unexpected operation request");
+        },
         async listUsers() {
             throw new Error("Unexpected user request");
         },
