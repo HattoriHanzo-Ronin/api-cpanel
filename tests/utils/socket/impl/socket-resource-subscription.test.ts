@@ -386,3 +386,22 @@ test("users subscriptions receive global user versions without a service field",
     sendMessage(socket, { entity: "users", version: "90071992547409931234" });
     assert.equal(counts().changes, 2);
 });
+
+test("operation subscriptions isolate each global entity and invalidate repeated versions only once", async () => {
+    for (const entity of ["device_operations", "ftp_operations"] as const) {
+        const { subscription, params, sockets, sent, counts, deleted } = createFixture();
+        const { onChange, onError } = params;
+        subscription.start({ entity, onChange, onError });
+        await setImmediate();
+        const socket = sockets[0]!;
+        open(socket);
+        assert.deepEqual(sent, [JSON.stringify({ entities: [entity] })]);
+        sendMessage(socket, { entity: "users", version: "wrong-entity" });
+        sendMessage(socket, { entity, version: 42 });
+        sendMessage(socket, { entity, version: "90071992547409931234" });
+        sendMessage(socket, { entity, version: "90071992547409931234" });
+        assert.equal(counts().changes, 2);
+        await subscription.stop();
+        assert.deepEqual(deleted, ["/socket-sessions/session-1"]);
+    }
+});
