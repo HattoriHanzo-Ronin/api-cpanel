@@ -1,3 +1,11 @@
+import type {
+    DeviceOperation,
+    DeviceOperationsQuery,
+    FtpOperation,
+    FtpOperationsQuery,
+    OperationPage,
+    ResolveDeviceOperationItemParams
+} from "../../types/operation/operation-record";
 import type { ApiResponse } from "../../types/api/api-response";
 import type { LoginCredentials, LoginResponse } from "../../types/auth/session";
 import type { ListLogDatesParams, LogDates, ReadLogPageParams, VersionedLogPage } from "../../types/log/log-record";
@@ -18,6 +26,42 @@ import type {
  * @author HattoriHanzo-Ronin
  */
 export default interface ApiClient {
+    /**
+     * Returns persisted device operations and their items
+     *
+     * @param params.page Page number starting at one
+     * @param params.pageSize Operations per page, from one to one hundred
+     * @param params.deviceId Affected device identifier
+     * @param params.routerId Router present in the operation items
+     * @param params.type Exact operation type
+     * @param params.status Exact global operation status
+     * @returns Page and opaque dataset version
+     */
+    listDeviceOperations(params: DeviceOperationsQuery): Promise<ApiResponse<OperationPage<DeviceOperation>>>;
+
+    /**
+     * Returns persisted FTP operations and their items
+     *
+     * @param params.page Page number starting at one
+     * @param params.pageSize Operations per page, from one to one hundred
+     * @param params.userId Owner identifier
+     * @param params.parentId Direct parent operation identifier
+     * @param params.type Exact persisted operation type
+     * @param params.status Exact global operation status
+     * @returns Page and opaque dataset version
+     */
+    listFtpOperations(params: FtpOperationsQuery): Promise<ApiResponse<OperationPage<FtpOperation>>>;
+
+    /**
+     * Updates the resolution acknowledgement of a device action
+     *
+     * @param params.id Operation identifier
+     * @param params.itemId Action identifier
+     * @param params.resolved Whether manual resolution is acknowledged
+     * @returns Resolution outcome without a response body
+     */
+    resolveDeviceOperationItem(params: ResolveDeviceOperationItemParams): Promise<ApiResponse<void>>;
+
     /**
      * Returns users visible to the authenticated administrator
      *

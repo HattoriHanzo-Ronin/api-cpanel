@@ -3,7 +3,17 @@ import type ConfirmationDialogProps from "../types/dialog/confirmation-dialog";
 import "../styles/components/confirmation-dialog.css";
 
 export default function ConfirmationDialog(props: ConfirmationDialogProps) {
-    const { title, message, pending, error, onConfirm, onCancel } = props;
+    const {
+        title,
+        message,
+        pending,
+        error,
+        onConfirm,
+        onCancel,
+        confirmLabel = "Eliminar",
+        pendingLabel = "Eliminando…",
+        destructive = true
+    } = props;
     const dialog = useRef<HTMLDialogElement>(null);
 
     useEffect(() => {
@@ -26,17 +36,24 @@ export default function ConfirmationDialog(props: ConfirmationDialogProps) {
             <h2 id="confirmation-title">{title}</h2>
             <p id="confirmation-message">{message}</p>
             {error && <p role="alert">{error}</p>}
-            <div className="user-details-actions">
-                <button className="user-action" type="button" disabled={pending} onClick={onCancel} autoFocus>
+            <div className="confirmation-dialog-actions">
+                <button
+                    className="confirmation-dialog-button"
+                    type="button"
+                    disabled={pending}
+                    onClick={onCancel}
+                    autoFocus
+                >
                     Cancelar
                 </button>
                 <button
-                    className="user-action user-action--danger"
+                    className="confirmation-dialog-button"
+                    data-destructive={destructive}
                     type="button"
                     disabled={pending}
                     onClick={onConfirm}
                 >
-                    {pending ? "Eliminando…" : "Eliminar"}
+                    {pending ? pendingLabel : confirmLabel}
                 </button>
             </div>
         </dialog>

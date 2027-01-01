@@ -1,3 +1,14 @@
+import OPERATION_API_PATH from "../../../config/operation/operation-api-path.ts";
+import type {
+    DeviceOperation,
+    DeviceOperationsQuery,
+    FtpOperation,
+    FtpOperationsQuery,
+    OperationPage,
+    OperationPageRequest,
+    PersistedOperation,
+    ResolveDeviceOperationItemParams
+} from "../../../types/operation/operation-record.ts";
 import USER_API_PATH from "../../../config/user/user-api-path.ts";
 import type {
     ChangePasswordRequest,
@@ -49,6 +60,24 @@ export default class AxiosApiClient implements ApiClient {
             }
 
             return config;
+        });
+    }
+
+    listDeviceOperations(params: DeviceOperationsQuery) {
+        return this.readOperationPage({ path: `${OPERATION_API_PATH}/devices`, query: params });
+    }
+
+    listFtpOperations(params: FtpOperationsQuery) {
+        return this.readOperationPage({ path: `${OPERATION_API_PATH}/ftp`, query: params });
+    }
+
+    resolveDeviceOperationItem(params: ResolveDeviceOperationItemParams) {
+        const { id, itemId, resolved } = params;
+        return this.executeRequest(async () => {
+            await this.httpClient.patch<void>(
+                `${OPERATION_API_PATH}/devices/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`,
+                { resolved }
+            );
         });
     }
 
@@ -178,6 +207,30 @@ export default class AxiosApiClient implements ApiClient {
         return this.executeRequest(async () => {
             await this.httpClient.delete<void>(AUTH_API_PATH);
             this.csrfRequest = undefined;
+        });
+    }
+
+    private readOperationPage(
+        params: Extract<OperationPageRequest, { path: `${typeof OPERATION_API_PATH}/devices` }>
+    ): Promise<ApiResponse<OperationPage<DeviceOperation>>>;
+    private readOperationPage(
+        params: Extract<OperationPageRequest, { path: `${typeof OPERATION_API_PATH}/ftp` }>
+    ): Promise<ApiResponse<OperationPage<FtpOperation>>>;
+    private readOperationPage(params: OperationPageRequest): Promise<ApiResponse<OperationPage<PersistedOperation>>> {
+        const { path, query } = params;
+        return this.executeRequest(async () => {
+            const { data, headers } = await this.httpClient.get<Omit<OperationPage<PersistedOperation>, "version">>(
+                path,
+                {
+                    params: query
+                }
+            );
+            const version = headers["data-version"];
+            if (typeof version !== "string") {
+                throw new Error("Operation page response is missing its version");
+            }
+
+            return { ...data, version };
         });
     }
 

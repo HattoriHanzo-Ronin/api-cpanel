@@ -79,7 +79,8 @@
 }
 
 .app-header .app-nav-link[aria-current="page"],
-.app-account-button[data-active="true"] {
+.app-account-button[data-active="true"],
+.app-operations-button[data-active="true"] {
     background: var(--menu-highlight);
     color: var(--menu-highlight-text);
     font-weight: 700;
@@ -118,9 +119,9 @@
     border-bottom: 1.5px solid;
 }
 
-.app-account-menu {
+.app-account-menu,
+.app-operations-menu {
     position: fixed;
-    inset: 76px clamp(12px, 2.35vw, 30px) auto auto;
     min-width: 150px;
     margin: 0;
     padding: 5px;
@@ -132,7 +133,21 @@
     box-shadow: 0 8px 22px rgb(0 26 30 / 18%);
 }
 
-.app-account-menu :is(a, button) {
+.app-account-menu {
+    inset: 76px clamp(12px, 2.35vw, 30px) auto auto;
+}
+
+.app-operations-menu {
+    inset: auto;
+    max-width: calc(100vw - 16px);
+}
+
+.app-operations-button {
+    cursor: pointer;
+}
+
+.app-account-menu :is(a, button),
+.app-operations-menu a {
     display: block;
     width: 100%;
     box-sizing: border-box;
@@ -151,7 +166,9 @@
 }
 
 .app-account-menu a:hover,
-.app-account-menu a[aria-current="page"] {
+.app-account-menu a[aria-current="page"],
+.app-operations-menu a:hover,
+.app-operations-menu a[aria-current="page"] {
     background: var(--menu-highlight);
     color: var(--menu-highlight-text);
 }
@@ -243,6 +260,35 @@
     }
 
     .app-account-menu {
+        top: 47px;
+    }
+}
+
+.nav-icon--operations::before {
+    inset: 12% 2%;
+    border: 1.7px solid;
+    border-radius: 2px;
+}
+
+.nav-icon--operations::after {
+    inset: 36% 22% auto;
+    height: 1.5px;
+    background: currentColor;
+    box-shadow: 0 0.3em 0 currentColor;
+}
+
+@media (min-width: 381px) and (max-width: 650px) {
+    .app-header:has(.nav-icon--operations) {
+        grid-template-columns: 1fr auto;
+    }
+
+    .app-header:has(.nav-icon--operations) .app-navigation {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: center;
+    }
+
+    .app-header:has(.nav-icon--operations) .app-account-menu {
         top: 47px;
     }
 }
