@@ -1,3 +1,4 @@
+import type { OperationEntity } from "../operation/operation-record";
 import type { SocketSession } from "./socket-session";
 import type OperationContextValue from "../operation/operation-context";
 import type { LogService } from "../log/log-record";
@@ -8,7 +9,7 @@ interface ResourceSubscriptionCallbacks {
 }
 
 export type ResourceSubscriptionParams = ResourceSubscriptionCallbacks &
-    ({ readonly entity: "logs"; readonly service: LogService } | { readonly entity: "users" });
+    ({ readonly entity: "logs"; readonly service: LogService } | { readonly entity: "users" | OperationEntity });
 
 export interface ResourceSubscriptionDependencies<Socket> {
     readonly executeApiRequest: OperationContextValue["executeApiRequest"];

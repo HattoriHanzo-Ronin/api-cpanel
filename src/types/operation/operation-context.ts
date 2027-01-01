@@ -6,6 +6,7 @@ import type { ApiResponse } from "../api/api-response";
 /** Shared authentication, API requests and resource notifications */
 export default interface OperationContextValue {
     readonly logSubscription: ResourceSubscription;
+    readonly operationSubscription: ResourceSubscription;
     readonly userSubscription: ResourceSubscription;
     readonly authManager: AuthManager;
     readonly executeApiRequest: <T>(

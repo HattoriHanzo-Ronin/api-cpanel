@@ -62,6 +62,10 @@ export default function OperationProvider(props: PropsWithChildren) {
         () => new SocketResourceSubscription({ executeApiRequest, createSocket: (url) => new WebSocket(url) })
     );
 
+    const [operationSubscription] = useState<ResourceSubscription>(function createOperationSubscription() {
+        return new SocketResourceSubscription({ executeApiRequest, createSocket: (url) => new WebSocket(url) });
+    });
+
     useEffect(() => {
         void authManager.restoreSessionResult().then((result) => {
             if (!result.success && result.error && result.error.status !== 401) {
@@ -77,6 +81,7 @@ export default function OperationProvider(props: PropsWithChildren) {
             value={{
                 logSubscription,
                 userSubscription,
+                operationSubscription,
                 authManager,
                 executeApiRequest
             }}
